@@ -34,7 +34,7 @@ jobs:
       TEST_DATABASE_URL: postgres://app:app@localhost:5432/app_test
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7 # v7 supports SHA-256 repositories, like this one
 
       # Before setup-node: Node 25 and later no longer ship Corepack. The version comes from packageManager.
       - name: Setup pnpm
