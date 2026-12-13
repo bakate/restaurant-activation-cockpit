@@ -50,3 +50,13 @@ Follow the conventions of the template and of `b2b-order-platform`, the referenc
 - prefer descriptive names; keep functions small and focused
 
 Biome formats and lints the code; there is no Prettier or ESLint. Run `pnpm check` after a change; lint-staged runs Biome on staged files at commit.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live in GitHub Issues on `bakate/restaurant-activation-cockpit`, through the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
