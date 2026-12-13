@@ -169,3 +169,79 @@ describe("Ingest an import batch: each record is stored, a duplicate or rejected
     ]);
   });
 });
+
+describe("Ingest bookings: a late status is a new record, rejected more than 7 days after the booked date", () => {
+  const bookedFor = "2027-03-02";
+
+  const bookingMade: IncomingRecord = {
+    status: "valid",
+    idempotencyKey: "booking:BK-1",
+    payload: { type: "booking-made", bookingId: "BK-1", bookedFor },
+  };
+
+  const noShow: IncomingRecord = {
+    status: "valid",
+    idempotencyKey: "booking-status-change:BK-1:no-show",
+    payload: {
+      type: "booking-status-changed",
+      bookingId: "BK-1",
+      bookedFor,
+      status: "no-show",
+    },
+    bookingStatusChange: { bookedFor: Temporal.PlainDate.from(bookedFor) },
+  };
+
+  const ingestBookingsAt = ({
+    now,
+    repository = new InMemoryImportBatchRepository(),
+  }: {
+    readonly now: string;
+    readonly repository?: InMemoryImportBatchRepository;
+  }) =>
+    new IngestImportBatchUseCase({
+      importBatchRepository: repository,
+      clock: createTestClock({ now: Temporal.Instant.from(now) }),
+    });
+
+  it("Given a stored booking, when its no-show is reported 3 days later, then the no-show is stored as a new record and the booking stays a duplicate of itself", async () => {
+    const repository = new InMemoryImportBatchRepository();
+    await ingestBookingsAt({ now: "2027-02-27T10:00:00Z", repository }).execute(
+      { source: "bookings", records: [bookingMade] },
+    );
+
+    const result = await ingestBookingsAt({
+      now: "2027-03-05T10:00:00Z",
+      repository,
+    }).execute({ source: "bookings", records: [noShow, bookingMade] });
+
+    expect(verdictsOf(result)).toEqual([
+      { outcome: "stored" },
+      { outcome: "duplicate" },
+    ]);
+  });
+
+  it("Given the clock past the 7th day after the booked date, when a no-show is reported, then it is rejected as late, and the same booking made then is still stored", async () => {
+    const result = await ingestBookingsAt({
+      now: "2027-03-10T08:00:00Z",
+    }).execute({ source: "bookings", records: [noShow, bookingMade] });
+
+    expect(verdictsOf(result)).toEqual([
+      { outcome: "rejected", reason: "LATE_BOOKING_STATUS" },
+      { outcome: "stored" },
+    ]);
+  });
+
+  it("Given a late no-show rejected once, when the clock is back inside the window, then nothing of it was stored", async () => {
+    const repository = new InMemoryImportBatchRepository();
+    await ingestBookingsAt({ now: "2027-03-12T08:00:00Z", repository }).execute(
+      { source: "bookings", records: [noShow, noShow] },
+    );
+
+    const onTime = await ingestBookingsAt({
+      now: "2027-03-09T08:00:00Z",
+      repository,
+    }).execute({ source: "bookings", records: [noShow] });
+
+    expect(verdictsOf(onTime)).toEqual([{ outcome: "stored" }]);
+  });
+});

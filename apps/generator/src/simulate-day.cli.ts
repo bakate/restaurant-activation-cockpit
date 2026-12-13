@@ -1,9 +1,11 @@
 import { parseArgs } from "node:util";
+import { backOfficeEventsPath } from "@workspace/ingestion-contract/back-office-event";
+import { bookingsPath } from "@workspace/ingestion-contract/booking";
+import { crmImportsPath } from "@workspace/ingestion-contract/crm-import";
 import {
-  type CrmSignatureRecord,
-  crmImportsPath,
+  type IngestionSource,
   importBatchResponseSchema,
-} from "@workspace/ingestion-contract/crm-import";
+} from "@workspace/ingestion-contract/import-batch";
 import { z } from "zod";
 
 import { simulateDay } from "./simulate-day";
@@ -39,35 +41,64 @@ const parseOptions = () => {
 
 const run = async (): Promise<void> => {
   const options = parseOptions();
-  const { crmImport } = simulateDay({ seed: options.seed, day: options.day });
+  const simulatedDay = simulateDay({ seed: options.seed, day: options.day });
 
   if (options["dry-run"]) {
-    process.stdout.write(`${JSON.stringify(crmImport, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify(simulatedDay, null, 2)}\n`);
     return;
   }
 
-  const url = `${options["api-url"].replace(/\/$/, "")}/${crmImportsPath}`;
-  const imports = splitIntoImports(crmImport.records);
-
-  if (imports.length === 0) {
-    process.stdout.write(
-      `No restaurant signed on ${options.day}: nothing to send.\n`,
-    );
-  }
+  const apiUrl = options["api-url"].replace(/\/$/, "");
+  // The CRM first, as the sources do in a day; ingestion does not depend on it (ADR 0003).
+  const sources = [
+    {
+      source: "crm",
+      path: crmImportsPath,
+      records: simulatedDay.crmImport.records,
+    },
+    {
+      source: "back-office",
+      path: backOfficeEventsPath,
+      records: simulatedDay.backOfficeEvents.records,
+    },
+    {
+      source: "bookings",
+      path: bookingsPath,
+      records: simulatedDay.bookings.records,
+    },
+  ] as const satisfies ReadonlyArray<{
+    readonly source: IngestionSource;
+    readonly path: string;
+    readonly records: ReadonlyArray<unknown>;
+  }>;
 
   // One after another: the API rate-limits each caller, and a failure stops the run with the
   // remaining imports unsent. Running the same day again resends them all, safely.
-  for (const records of imports) {
-    await sendImport({ url, records });
+  for (const { source, path, records } of sources) {
+    const imports = splitIntoImports<unknown>(records);
+
+    if (imports.length === 0) {
+      process.stdout.write(`${source}: nothing to send on ${options.day}.\n`);
+    }
+
+    for (const importRecords of imports) {
+      await sendImport({
+        source,
+        url: `${apiUrl}/${path}`,
+        records: importRecords,
+      });
+    }
   }
 };
 
 const sendImport = async ({
+  source,
   url,
   records,
 }: {
+  readonly source: IngestionSource;
   readonly url: string;
-  readonly records: ReadonlyArray<CrmSignatureRecord>;
+  readonly records: ReadonlyArray<unknown>;
 }): Promise<void> => {
   const response = await fetch(url, {
     method: "POST",
@@ -78,7 +109,7 @@ const sendImport = async ({
 
   if (!response.ok) {
     throw new Error(
-      `The CRM import was refused (${response.status}): ${JSON.stringify(body)}`,
+      `The ${source} import was refused (${response.status}): ${JSON.stringify(body)}`,
     );
   }
 
@@ -87,7 +118,7 @@ const sendImport = async ({
   const rejected = verdicts.filter(({ outcome }) => outcome === "rejected");
 
   process.stdout.write(
-    `Import batch ${importBatch.id}: ${importBatch.recordCount} records, ${importBatch.storedCount} stored, ${importBatch.duplicateCount} duplicates, ${importBatch.rejectedCount} rejected.\n`,
+    `${source}: import batch ${importBatch.id}: ${importBatch.recordCount} records, ${importBatch.storedCount} stored, ${importBatch.duplicateCount} duplicates, ${importBatch.rejectedCount} rejected.\n`,
   );
 
   for (const { index, idempotencyKey, problem } of rejected) {

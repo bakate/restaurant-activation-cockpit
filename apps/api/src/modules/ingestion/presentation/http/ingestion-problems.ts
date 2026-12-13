@@ -12,6 +12,12 @@ export const ingestionProblems = {
     title: "The record does not follow the import contract.",
     status: HttpStatus.UNPROCESSABLE_ENTITY,
   },
+  lateBookingStatus: {
+    type: "ingestion/late-booking-status",
+    title:
+      "The booking status was reported more than 7 days after the booked date.",
+    status: HttpStatus.UNPROCESSABLE_ENTITY,
+  },
   idempotencyKeyConflict: {
     type: "ingestion/idempotency-key-conflict",
     title: "The idempotency key was already used with another payload.",
@@ -21,5 +27,6 @@ export const ingestionProblems = {
 
 export const ingestionProblemByRejectionReason = {
   INVALID_RECORD: ingestionProblems.invalidRecord,
+  LATE_BOOKING_STATUS: ingestionProblems.lateBookingStatus,
   IDEMPOTENCY_KEY_CONFLICT: ingestionProblems.idempotencyKeyConflict,
 } as const satisfies Record<RejectionReason, IngestionProblem>;

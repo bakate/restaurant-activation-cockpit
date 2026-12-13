@@ -3,14 +3,25 @@ import "reflect-metadata";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import {
+  type BackOfficeEventRecord,
+  backOfficeEventsPath,
+} from "@workspace/ingestion-contract/back-office-event";
+import {
+  type BookingRecord,
+  bookingsPath,
+} from "@workspace/ingestion-contract/booking";
+import {
   type CrmSignatureRecord,
   crmImportsPath,
 } from "@workspace/ingestion-contract/crm-import";
+import type { IngestionSource } from "@workspace/ingestion-contract/import-batch";
 import { Client, Pool } from "pg";
 import request from "supertest";
 
 import { configureApp } from "#src/app.setup";
 import { AppModule } from "#src/modules/app.module";
+import { CLOCK } from "#src/shared/application/ports/clock";
+import { createTestClock } from "#src/shared/application/testing/test-clock";
 import { DATABASE_POOL } from "#src/shared/infrastructure/database/database.module";
 import { REQUEST_ID_HEADER } from "#src/shared/infrastructure/logging/request-id";
 import {
@@ -20,6 +31,8 @@ import {
 
 const healthRoute = `/${API_GLOBAL_PREFIX}/${HEALTH_CONTROLLER_PATH}`;
 const crmImportsRoute = `/${API_GLOBAL_PREFIX}/${crmImportsPath}`;
+const backOfficeEventsRoute = `/${API_GLOBAL_PREFIX}/${backOfficeEventsPath}`;
+const bookingsRoute = `/${API_GLOBAL_PREFIX}/${bookingsPath}`;
 
 const idleConnectionPollMs = 10;
 
@@ -31,7 +44,13 @@ export const createSystemUnderTest = async ({
 }: {
   readonly database?: "configured" | "unreachable";
 } = {}) => {
-  const builder = Test.createTestingModule({ imports: [AppModule] });
+  // Injected like the system clock: a test sets the instant ingestion receives its records at.
+  const clock = createTestClock({
+    now: Temporal.Instant.from("2027-03-02T06:00:00Z"),
+  });
+  const builder = Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(CLOCK)
+    .useValue(clock);
 
   if (database === "unreachable") {
     builder.overrideProvider(DATABASE_POOL).useValue(
@@ -56,7 +75,22 @@ export const createSystemUnderTest = async ({
     await pool.query("TRUNCATE TABLE raw.import_records, raw.import_batches");
   }
 
+  // dbt reads the raw schema: what lands there is the observable outcome of an import.
+  const storedRecordsOf = async (source: IngestionSource) => {
+    const { rows } = await pool.query<{
+      idempotencyKey: string;
+      payload: Record<string, unknown>;
+    }>(
+      `SELECT idempotency_key AS "idempotencyKey", payload FROM raw.import_records
+       WHERE source = $1 ORDER BY idempotency_key`,
+      [source],
+    );
+
+    return rows;
+  };
+
   return {
+    setClock: (now: string) => clock.setNow(Temporal.Instant.from(now)),
     checkReadiness: () => http().get(healthRoute),
     checkLiveness: ({ requestId }: { readonly requestId?: string } = {}) =>
       requestId === undefined
@@ -81,18 +115,14 @@ export const createSystemUnderTest = async ({
       http().post(crmImportsRoute).send({ records }),
     sendCrmImportBody: (body: object) =>
       http().post(crmImportsRoute).send(body),
-    // dbt reads the raw schema: what lands there is the observable outcome of an import.
-    storedCrmRecords: async () => {
-      const { rows } = await pool.query<{
-        idempotencyKey: string;
-        payload: Record<string, unknown>;
-      }>(
-        `SELECT idempotency_key AS "idempotencyKey", payload FROM raw.import_records
-         WHERE source = 'crm' ORDER BY idempotency_key`,
-      );
-
-      return rows;
-    },
+    sendBackOfficeEvents: (
+      records: ReadonlyArray<BackOfficeEventRecord | object>,
+    ) => http().post(backOfficeEventsRoute).send({ records }),
+    sendBookings: (records: ReadonlyArray<BookingRecord | object>) =>
+      http().post(bookingsRoute).send({ records }),
+    storedCrmRecords: () => storedRecordsOf("crm"),
+    storedBackOfficeEvents: () => storedRecordsOf("back-office"),
+    storedBookings: () => storedRecordsOf("bookings"),
     countImportBatches: async () => {
       const { rows } = await pool.query<{ count: number }>(
         "SELECT count(*)::int AS count FROM raw.import_batches",

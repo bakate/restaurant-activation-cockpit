@@ -2,6 +2,7 @@ import type {
   ImportBatchRepository,
   RecordToStore,
 } from "#src/modules/ingestion/application/ports/import-batch-repository.port";
+import { isReportedTooLate } from "#src/modules/ingestion/domain/booking-status-change";
 import {
   hashPayload,
   type IngestionSource,
@@ -15,10 +16,15 @@ export type IncomingRecord =
       readonly status: "valid";
       readonly idempotencyKey: string;
       readonly payload: RecordPayload;
+      // Set for a booking status change only: its status is judged against its booked date.
+      readonly bookingStatusChange?: { readonly bookedFor: Temporal.PlainDate };
     }
   | { readonly status: "invalid" };
 
-export type RejectionReason = "INVALID_RECORD" | "IDEMPOTENCY_KEY_CONFLICT";
+export type RejectionReason =
+  | "INVALID_RECORD"
+  | "LATE_BOOKING_STATUS"
+  | "IDEMPOTENCY_KEY_CONFLICT";
 
 export type RecordVerdict =
   | { readonly outcome: "stored" }
@@ -52,10 +58,6 @@ type IngestImportBatchDependencies = {
   readonly clock: Clock;
 };
 
-const invalidRecord: RecordVerdict = {
-  outcome: "rejected",
-  reason: "INVALID_RECORD",
-};
 const keyConflict: RecordVerdict = {
   outcome: "rejected",
   reason: "IDEMPOTENCY_KEY_CONFLICT",
@@ -65,17 +67,39 @@ const keyConflict: RecordVerdict = {
 const verdictOfRepeat = (first: RecordVerdict): RecordVerdict =>
   first.outcome === "stored" ? { outcome: "duplicate" } : first;
 
-const toRecordToStore = (record: IncomingRecord): RecordToStore | null =>
-  record.status === "valid"
-    ? {
-        idempotencyKey: record.idempotencyKey,
-        payload: record.payload,
-        payloadHash: hashPayload(record.payload),
-      }
-    : null;
+// A record is either rejected on its own, before storage, or sent to storage.
+type ScreenedRecord =
+  | { readonly toStore: RecordToStore }
+  | { readonly rejection: RejectionReason };
+
+const screen = ({
+  record,
+  receivedAt,
+}: {
+  readonly record: IncomingRecord;
+  readonly receivedAt: Temporal.Instant;
+}): ScreenedRecord => {
+  if (record.status === "invalid") {
+    return { rejection: "INVALID_RECORD" };
+  }
+
+  const { idempotencyKey, payload, bookingStatusChange } = record;
+
+  if (
+    bookingStatusChange !== undefined &&
+    isReportedTooLate({ bookedFor: bookingStatusChange.bookedFor, receivedAt })
+  ) {
+    return { rejection: "LATE_BOOKING_STATUS" };
+  }
+
+  return {
+    toStore: { idempotencyKey, payload, payloadHash: hashPayload(payload) },
+  };
+};
 
 // Stores what the source sends and judges each record on its own: stored, duplicate or
-// rejected. It never decides which restaurant a record belongs to (ADR 0003).
+// rejected. A booking status reported more than 7 days after its booked date is rejected, so a
+// late status never lands. It never decides which restaurant a record belongs to (ADR 0003).
 export class IngestImportBatchUseCase {
   constructor(private readonly dependencies: IngestImportBatchDependencies) {}
 
@@ -85,18 +109,21 @@ export class IngestImportBatchUseCase {
   }: IngestImportBatchCommand<TRecord>): Promise<IngestedImportBatch<TRecord>> {
     const { importBatchRepository, clock } = this.dependencies;
     const receivedAt = clock.now();
-    const hashedRecords = records.map((record) => ({
+    const screenedRecords = records.map((record) => ({
       record,
-      toStore: toRecordToStore(record),
+      screened: screen({ record, receivedAt }),
     }));
     const firstOccurrenceByKey = new Map<string, RecordToStore>();
 
-    for (const { toStore } of hashedRecords) {
+    for (const { screened } of screenedRecords) {
       if (
-        toStore !== null &&
-        !firstOccurrenceByKey.has(toStore.idempotencyKey)
+        "toStore" in screened &&
+        !firstOccurrenceByKey.has(screened.toStore.idempotencyKey)
       ) {
-        firstOccurrenceByKey.set(toStore.idempotencyKey, toStore);
+        firstOccurrenceByKey.set(
+          screened.toStore.idempotencyKey,
+          screened.toStore,
+        );
       }
     }
 
@@ -123,11 +150,12 @@ export class IngestImportBatchUseCase {
         : keyConflict;
     };
 
-    const verdictOf = (toStore: RecordToStore | null): RecordVerdict => {
-      if (toStore === null) {
-        return invalidRecord;
+    const verdictOf = (screened: ScreenedRecord): RecordVerdict => {
+      if ("rejection" in screened) {
+        return { outcome: "rejected", reason: screened.rejection };
       }
 
+      const { toStore } = screened;
       const first = firstOccurrenceByKey.get(toStore.idempotencyKey);
 
       if (first === undefined || first === toStore) {
@@ -146,9 +174,9 @@ export class IngestImportBatchUseCase {
         receivedAt,
         recordCount: records.length,
       },
-      records: hashedRecords.map(({ record, toStore }) => ({
+      records: screenedRecords.map(({ record, screened }) => ({
         record,
-        verdict: verdictOf(toStore),
+        verdict: verdictOf(screened),
       })),
     };
   }

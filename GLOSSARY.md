@@ -81,7 +81,13 @@ An email the AI writes from computed facts only. The account manager reviews, ed
 ## Ingestion
 
 **CRM import**:
-The restaurants signed in the CRM on one day, sent to the API by the generator as one request.
+The restaurants signed in the CRM on one day, sent to the API by the generator in imports of at most 200 records.
+
+**Back-office event**:
+A fact the back-office records about a restaurant at one instant: photos uploaded, menu published, slots opened, or going live. A later change is a new event.
+
+**Booking status change**:
+A cancellation or a no-show reported after a booking was made. It is a new record, never an update of the booking, and is rejected when ingestion receives it more than 7 days after the booked date.
 
 **Import batch**:
 One received import: its source, when it arrived and how many records it held. A replay is a new import batch whose records are all duplicates.

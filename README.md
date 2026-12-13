@@ -16,7 +16,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: the API ingests the CRM import idempotently into the `raw` schema, locally for now. The walking skeleton runs on Render with a Neon database; the ingestion deploy waits for Terraform (see Deploy). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: the API ingests the CRM import, back-office events and bookings idempotently into the `raw` schema, locally for now. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. The walking skeleton runs on Render with a Neon database; the ingestion deploy waits for Terraform (see Deploy). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -31,7 +31,7 @@ pnpm test && pnpm test:e2e               # e2e run against app_test, never again
 
 ## Simulate a day
 
-The generator is a pure function of a seed and a day. It sends that day's signed restaurants as CRM imports of at most 200 records; sending the day again stores nothing new and reports every record as a duplicate, so a failed run is simply run again.
+The generator is a pure function of a seed and a day. It sends that day's signed restaurants, then the back-office events and bookings of the restaurants signed before, in imports of at most 200 records per source. About 2% of the records are sent twice or a day late, as real sources do, and ingestion absorbs them. Sending the day again stores nothing new and reports every record as a duplicate, so a failed run is simply run again.
 
 ```bash
 pnpm --filter generator simulate-day --seed 42 --day 2027-03-02 --dry-run     # print the records
