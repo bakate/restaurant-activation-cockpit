@@ -1,0 +1,32 @@
+{
+  "name": "restaurant-activation-cockpit",
+  "private": true,
+  "scripts": {
+    "build": "turbo run build",
+    "check": "turbo run check",
+    "clean": "turbo run clean",
+    "dev": "turbo run dev",
+    "format": "turbo run format",
+    "lint-staged": "lint-staged",
+    "prepare": "husky",
+    "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
+    "test:e2e": "turbo run test:e2e",
+    "typecheck": "turbo run typecheck"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@commitlint/cli": "^21.2.1",
+    "@commitlint/config-conventional": "^21.2.0",
+    "@workspace/biome-config": "workspace:*",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.0.8",
+    "turbo": "^2.10.4",
+    "typescript": "catalog:"
+  },
+  "packageManager": "pnpm@11.10.0",
+  "engines": {
+    "node": "^26.13.0",
+    "pnpm": ">=11"
+  }
+}

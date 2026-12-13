@@ -1,0 +1,79 @@
+# Restaurant activation
+
+Account managers decide each week which newly signed restaurants to call, and what to tell them, so that more of them get real bookings before their commitment ends.
+
+## People
+
+**Account manager**:
+The salesperson who owns a portfolio of restaurants once they are live, and calls them.
+_Avoid_: AM in code, sales rep, owner
+
+**Team lead**:
+A manager of account managers. Sees the whole team's portfolios and follow-ups, and is the only one who can grant a commercial discount.
+
+**Onboarding team**:
+The team that puts signed restaurants live in the back-office. It holds a restaurant until it goes live.
+
+## Restaurant lifecycle
+
+A restaurant moves through **signed → live → activated**, or leaves at **churned**. Each step has one meaning; never use one word for another.
+
+**Restaurant**:
+One establishment, identified once across the CRM and the back-office. A group with several establishments is several restaurants.
+_Avoid_: venue, account, client
+
+**Signed**:
+The restaurant has a contract in the CRM. Its commitment starts on the signature date.
+
+**Live**:
+The restaurant is visible and bookable on the platform. The day it goes live is day 0 of its activation window.
+_Avoid_: activated, onboarded, online
+
+**Blocked**:
+Signed but not live 14 days after the signature, usually for a missing document (menu, bank details).
+
+**Activated**:
+Live, and at least 10 seated bookings within its activation window. The definition and its thresholds are in ADR 0001.
+_Avoid_: successful, onboarded, "took off"
+
+**Activation window**:
+The first 30 days after a restaurant goes live.
+
+**Commitment**:
+The first 3 months of a contract, after which the restaurant can cancel each month.
+
+**Churned**:
+The restaurant cancelled its contract.
+_Avoid_: lost, inactive
+
+## Bookings
+
+**Booking**:
+A table reserved by a diner at a restaurant for a date.
+_Avoid_: reservation
+
+**Seated booking**:
+A booking the diner honoured: neither cancelled nor a no-show. Its status can still change for 7 days after the booked date.
+_Avoid_: real booking, honoured booking
+
+**No-show**:
+A booking the diner neither honoured nor cancelled. The restaurant reports it, sometimes days later.
+
+## Follow-up
+
+**At risk**:
+A live restaurant that is not activated and is unlikely to be by the end of its window, according to the activation score.
+
+**Activation score**:
+A weighted set of rules over a restaurant's data. Every point it gives or takes comes with a readable reason.
+_Avoid_: health score, risk model
+
+**Reason**:
+One fact behind an activation score, such as "no photos" or "no weekend slots open", with the action that fixes it.
+
+**Follow-up**:
+An account manager's contact with a restaurant (call or email), recorded in the cockpit.
+_Avoid_: relance in code, touch, outreach
+
+**Draft**:
+An email the AI writes from computed facts only. The account manager reviews, edits and sends it; the cockpit never sends.

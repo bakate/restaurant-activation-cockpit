@@ -1,0 +1,52 @@
+## Project Overview
+
+`restaurant-activation-cockpit` is a portfolio project: an internal tool that tells account managers which newly live restaurants to call, why, and what to say. Start with `README.md` for the problem and the metrics.
+
+It is a Turborepo monorepo with pnpm workspaces and catalogs (`pnpm-workspace.yaml`), bootstrapped from [`bakate/turborepo-template`](https://github.com/bakate/turborepo-template). Root configs and `tooling/` follow the template; change them there first, not here. No app exists yet. The planned shape:
+
+```text
+deterministic generator (simulate-day)
+→ idempotent REST ingestion (NestJS)
+→ PostgreSQL (Neon): raw schema
+→ dbt: staging → intermediate → marts (analytics schema)
+→ in-house reverse ETL
+→ GraphQL read API → React cockpit and a read-only MCP server
+```
+
+### Deferred from the template
+
+These template parts land with the first app, not before:
+
+- `tooling/openapi-codegen`: only if a web client calls a REST endpoint. The cockpit reads through GraphQL, so its client generator is likely `graphql-codegen` (ADR 0002 to decide).
+- `.github/workflows/test.yml`: it expects `apps/api` and `apps/web`, and fails on an empty repository.
+- `CODING_STANDARDS.md`: its examples are the template's `todos` module; it is adapted to this domain with the first module.
+
+## Main Constraints
+
+1. Zero cost: free plans only (Neon, Render, Netlify, Grafana Cloud, GitHub Actions, HCP Terraform).
+2. Synthetic, deterministic data. Never real personal data.
+3. Each milestone ends deployed and demonstrable.
+
+## Domain
+
+Use the terms of `GLOSSARY.md` in code, docs and commits. "Live" and "activated" are different states; never use one for the other. Respect the decisions in `docs/adr/` (index in `docs/adr/README.md`).
+
+The AI only writes from computed facts: it never computes a score, never sends, never offers a discount, and never receives diner data.
+
+## Working Rules
+
+- Inspect before changing, explain the change briefly, work one step at a time.
+- Provide a verification command after each step.
+- Avoid unrelated refactors.
+- Deliverables (code, docs, ADRs, commits) are in English.
+
+## Code Style
+
+Follow the conventions of the template and of `b2b-order-platform`, the reference project built from it.
+
+- prefer `type` over `interface`
+- prefer `Array<Type>` over `Type[]`
+- prefer function expressions over function declarations
+- prefer descriptive names; keep functions small and focused
+
+Biome formats and lints the code; there is no Prettier or ESLint. Run `pnpm check` after a change; lint-staged runs Biome on staged files at commit.
