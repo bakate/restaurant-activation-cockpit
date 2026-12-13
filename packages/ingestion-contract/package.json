@@ -1,0 +1,28 @@
+{
+  "name": "@workspace/ingestion-contract",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./crm-import": {
+      "development": "./src/crm-import.ts",
+      "default": "./dist/crm-import.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "biome check .",
+    "clean": "rm -rf dist coverage .turbo .cache",
+    "format": "biome format --write .",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "@workspace/biome-config": "workspace:*",
+    "@workspace/tsconfig": "workspace:*",
+    "typescript": "catalog:"
+  }
+}

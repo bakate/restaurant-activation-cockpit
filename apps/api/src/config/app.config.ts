@@ -3,6 +3,8 @@ import { z } from "zod";
 
 const defaultPort = 3000;
 const defaultDatabasePoolMax = 10;
+const defaultRateLimitTtlMs = 60_000;
+const defaultRateLimitLimit = 100;
 
 const emptyToUndefined = (value: unknown): unknown =>
   value === "" ? undefined : value;
@@ -30,6 +32,16 @@ const settingsSchema = z.object({
     .positive()
     .default(defaultDatabasePoolMax),
   PORT: z.coerce.number().int().positive().default(defaultPort),
+  API_RATE_LIMIT_TTL_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(defaultRateLimitTtlMs),
+  API_RATE_LIMIT_LIMIT: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(defaultRateLimitLimit),
 });
 
 const appConfigSchema = z.object({

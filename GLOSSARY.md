@@ -77,3 +77,15 @@ _Avoid_: relance in code, touch, outreach
 
 **Draft**:
 An email the AI writes from computed facts only. The account manager reviews, edits and sends it; the cockpit never sends.
+
+## Ingestion
+
+**CRM import**:
+The restaurants signed in the CRM on one day, sent to the API by the generator as one request.
+
+**Import batch**:
+One received import: its source, when it arrived and how many records it held. A replay is a new import batch whose records are all duplicates.
+_Avoid_: load, job
+
+**Idempotency key**:
+The identifier a source gives each record. With the source, it identifies the record: the same key with the same payload is a duplicate and writes nothing; with another payload, the record is rejected and the stored one is kept.

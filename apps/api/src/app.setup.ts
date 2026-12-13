@@ -1,4 +1,5 @@
-import type { INestApplication } from "@nestjs/common";
+import type { NestExpressApplication } from "@nestjs/platform-express";
+import { maximumImportBodyBytes } from "@workspace/ingestion-contract/crm-import";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 
@@ -8,10 +9,12 @@ import { API_GLOBAL_PREFIX } from "./shared/presentation/api-routes";
 export const configureApp = ({
   app,
 }: {
-  readonly app: INestApplication;
+  readonly app: NestExpressApplication;
 }): void => {
   app.useLogger(app.get(Logger));
   app.use(helmet());
+  // The imports are the only bodies the API reads: the contract owns their size.
+  app.useBodyParser("json", { limit: maximumImportBodyBytes });
   app.setGlobalPrefix(API_GLOBAL_PREFIX);
   app.enableShutdownHooks();
 };

@@ -6,7 +6,7 @@
     "declaration": false,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
-    "lib": ["ES2024"],
+    "lib": ["ES2024", "ESNext.Temporal"],
     "module": "Node16",
     "moduleResolution": "Node16",
     "customConditions": ["development"],

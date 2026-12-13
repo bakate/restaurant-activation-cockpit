@@ -19,6 +19,7 @@ resource "render_web_service" "api" {
       build_filter = {
         paths = [
           "apps/api/**",
+          "packages/**",
           "tooling/**",
           "package.json",
           "pnpm-lock.yaml",

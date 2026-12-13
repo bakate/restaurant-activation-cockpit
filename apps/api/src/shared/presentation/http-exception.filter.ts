@@ -20,6 +20,8 @@ import {
 const requestProblemByStatus = new Map<number, ProblemKind>([
   [HttpStatus.BAD_REQUEST, requestProblems.invalid],
   [HttpStatus.NOT_FOUND, requestProblems.notFound],
+  [HttpStatus.PAYLOAD_TOO_LARGE, requestProblems.tooLarge],
+  [HttpStatus.TOO_MANY_REQUESTS, requestProblems.rateLimited],
 ]);
 
 // body-parser rejects with http-errors objects, which Nest does not wrap; `expose` marks a client error safe to report.

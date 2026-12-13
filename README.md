@@ -16,7 +16,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: a walking-skeleton API (health checks only) on Render, with a Neon database. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: the API ingests the CRM import idempotently into the `raw` schema, locally for now. The walking skeleton runs on Render with a Neon database; the ingestion deploy waits for Terraform (see Deploy). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -24,11 +24,24 @@ Milestone S1 in progress: a walking-skeleton API (health checks only) on Render,
 pnpm install
 docker compose up -d                     # PostgreSQL 18 with an `app` and an `app_test` database
 cp apps/api/.env.example apps/api/.env
+pnpm --filter api db:migrate             # creates the raw schema
 pnpm --filter api dev                    # http://localhost:3000/api/health
 pnpm test && pnpm test:e2e               # e2e run against app_test, never against app
 ```
 
+## Simulate a day
+
+The generator is a pure function of a seed and a day. It sends that day's signed restaurants as CRM imports of at most 200 records; sending the day again stores nothing new and reports every record as a duplicate, so a failed run is simply run again.
+
+```bash
+pnpm --filter generator simulate-day --seed 42 --day 2027-03-02 --dry-run     # print the records
+pnpm --filter generator simulate-day --seed 42 --day 2027-03-02               # POST to http://localhost:3000/api
+pnpm --filter generator simulate-day --seed 42 --day 2027-03-02 --api-url "$(cd terraform && terraform output -raw api_url)/api"
+```
+
 ## Deploy
+
+> **Terraform is broken (since December 2026).** `terraform apply` has been failing for several days, so work runs locally until it is fixed. Pending once it works again: apply the new `packages/**` path in Render's build filter, deploy the ingestion module, and run one generator day against production (issue #2).
 
 Terraform provisions the Neon project and the Render web service, on free plans only. The state lives in HCP Terraform, in the `restaurant-activation-cockpit` workspace of the `teranga_pulse` organization, set to local execution mode.
 

@@ -1,0 +1,26 @@
+{
+  "name": "generator",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "check": "biome check .",
+    "clean": "rm -rf coverage .turbo .cache",
+    "format": "biome format --write .",
+    "simulate-day": "tsx --conditions=development src/simulate-day.cli.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@workspace/ingestion-contract": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "@workspace/biome-config": "workspace:*",
+    "@workspace/tsconfig": "workspace:*",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
