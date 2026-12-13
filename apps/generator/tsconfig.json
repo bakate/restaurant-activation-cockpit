@@ -1,0 +1,13 @@
+{
+  "extends": "@workspace/tsconfig/base.json",
+  "compilerOptions": {
+    "lib": ["ES2024", "ESNext.Temporal"],
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "customConditions": ["development"],
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["src"],
+  "exclude": ["node_modules"]
+}

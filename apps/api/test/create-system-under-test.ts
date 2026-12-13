@@ -1,6 +1,11 @@
 import "reflect-metadata";
 
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
+import {
+  type CrmSignatureRecord,
+  crmImportsPath,
+} from "@workspace/ingestion-contract/crm-import";
 import { Client, Pool } from "pg";
 import request from "supertest";
 
@@ -14,6 +19,7 @@ import {
 } from "#src/shared/presentation/api-routes";
 
 const healthRoute = `/${API_GLOBAL_PREFIX}/${HEALTH_CONTROLLER_PATH}`;
+const crmImportsRoute = `/${API_GLOBAL_PREFIX}/${crmImportsPath}`;
 
 const idleConnectionPollMs = 10;
 
@@ -37,12 +43,18 @@ export const createSystemUnderTest = async ({
   }
 
   const moduleRef = await builder.compile();
-  const app = moduleRef.createNestApplication({ bufferLogs: true });
+  const app = moduleRef.createNestApplication<NestExpressApplication>({
+    bufferLogs: true,
+  });
   configureApp({ app });
   await app.init();
 
   const pool = app.get<Pool>(DATABASE_POOL);
   const http = () => request(app.getHttpServer());
+
+  if (database === "configured") {
+    await pool.query("TRUNCATE TABLE raw.import_records, raw.import_batches");
+  }
 
   return {
     checkReadiness: () => http().get(healthRoute),
@@ -64,6 +76,29 @@ export const createSystemUnderTest = async ({
           setTimeout(resolve, idleConnectionPollMs),
         );
       }
+    },
+    importCrm: (records: ReadonlyArray<CrmSignatureRecord | object>) =>
+      http().post(crmImportsRoute).send({ records }),
+    sendCrmImportBody: (body: object) =>
+      http().post(crmImportsRoute).send(body),
+    // dbt reads the raw schema: what lands there is the observable outcome of an import.
+    storedCrmRecords: async () => {
+      const { rows } = await pool.query<{
+        idempotencyKey: string;
+        payload: Record<string, unknown>;
+      }>(
+        `SELECT idempotency_key AS "idempotencyKey", payload FROM raw.import_records
+         WHERE source = 'crm' ORDER BY idempotency_key`,
+      );
+
+      return rows;
+    },
+    countImportBatches: async () => {
+      const { rows } = await pool.query<{ count: number }>(
+        "SELECT count(*)::int AS count FROM raw.import_batches",
+      );
+
+      return rows[0]?.count;
     },
     requestUnknownRoute: () => http().get(`/${API_GLOBAL_PREFIX}/unknown`),
     close: () => app.close(),

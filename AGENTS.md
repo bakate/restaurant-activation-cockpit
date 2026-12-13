@@ -2,7 +2,7 @@
 
 `restaurant-activation-cockpit` is a portfolio project: an internal tool that tells account managers which newly live restaurants to call, why, and what to say. Start with `README.md` for the problem and the metrics.
 
-It is a Turborepo monorepo with pnpm workspaces and catalogs (`pnpm-workspace.yaml`), bootstrapped from [`bakate/turborepo-template`](https://github.com/bakate/turborepo-template). Root configs and `tooling/` follow the template; change them there first, not here. `apps/api` is a NestJS walking skeleton (health checks only), deployed on Render with a Neon database; `terraform/` provisions both. The planned shape:
+It is a Turborepo monorepo with pnpm workspaces and catalogs (`pnpm-workspace.yaml`), bootstrapped from [`bakate/turborepo-template`](https://github.com/bakate/turborepo-template). Root configs and `tooling/` follow the template; change them there first, not here. `apps/api` is a NestJS API (health checks and the ingestion module), deployed on Render with a Neon database; `terraform/` provisions both. The planned shape:
 
 ```text
 deterministic generator (simulate-day)
@@ -18,8 +18,7 @@ deterministic generator (simulate-day)
 These template parts land when a module needs them, not before:
 
 - `tooling/openapi-codegen`: only if a web client calls a REST endpoint. The cockpit reads through GraphQL, so its client generator is `graphql-codegen` (ADR 0002).
-- Drizzle and its migrations: with the first table. Until then the API holds a bare `pg` pool.
-- OpenAPI documentation and rate limiting: with the ingestion module.
+- OpenAPI documentation: with the ingestion module.
 - `CODING_STANDARDS.md`: its examples are the template's `todos` module; it is adapted to this domain with the first module.
 
 The template's in-memory persistence is not planned: dbt reads what ingestion lands in PostgreSQL, so the API always needs its database, in development and in e2e tests too (`docker compose up -d`).

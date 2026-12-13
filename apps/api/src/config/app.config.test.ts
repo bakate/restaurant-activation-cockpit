@@ -14,6 +14,8 @@ describe("API configuration: validated once at startup", () => {
       DATABASE_URL: databaseUrl,
       DATABASE_POOL_MAX: 10,
       PORT: 3000,
+      API_RATE_LIMIT_TTL_MS: 60_000,
+      API_RATE_LIMIT_LIMIT: 100,
     });
   });
 

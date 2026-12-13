@@ -17,6 +17,9 @@ if (testDatabaseUrl === "") {
   );
 }
 
+// The global setup runs in this process: it migrates the test database before the first file.
+process.env.TEST_DATABASE_URL = testDatabaseUrl;
+
 export default defineConfig({
   // Vite's defaults swap `development` for `production` under NODE_ENV=production, and `#src/*` would then load a stale `dist/`.
   ssr: { resolve: { conditions: ["development"] } },
@@ -24,6 +27,7 @@ export default defineConfig({
     environment: "node",
     globals: true,
     include: ["test/**/*.e2e.test.ts"],
+    globalSetup: ["test/apply-migrations.global-setup.ts"],
     // Test files share one database: run them one after another.
     fileParallelism: false,
     env: {
