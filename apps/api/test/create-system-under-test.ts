@@ -41,11 +41,10 @@ export const createSystemUnderTest = async ({
   configureApp({ app });
   await app.init();
 
-  const pool = app.get<Pool | null>(DATABASE_POOL);
+  const pool = app.get<Pool>(DATABASE_POOL);
   const http = () => request(app.getHttpServer());
 
   return {
-    database: pool === null ? "disabled" : "up",
     checkReadiness: () => http().get(healthRoute),
     checkLiveness: ({ requestId }: { readonly requestId?: string } = {}) =>
       requestId === undefined
@@ -53,10 +52,6 @@ export const createSystemUnderTest = async ({
         : http().get(`${healthRoute}/live`).set(REQUEST_ID_HEADER, requestId),
     // Does what Neon does when it suspends its compute: the server closes the pool's idle connections.
     closeIdleDatabaseConnections: async () => {
-      if (pool === null) {
-        throw new Error("The system has no database to close connections of.");
-      }
-
       const admin = new Client({ connectionString: process.env.DATABASE_URL });
       await admin.connect();
       await admin.query(

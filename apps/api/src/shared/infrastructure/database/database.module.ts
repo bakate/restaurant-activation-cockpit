@@ -18,20 +18,9 @@ export const DATABASE_POOL = Symbol("DATABASE_POOL");
     {
       provide: DATABASE_POOL,
       inject: [ConfigService],
-      useFactory: (configService: AppConfigService): Pool | null => {
-        const connectionString = configService.get("DATABASE_URL", {
-          infer: true,
-        });
-
-        if (connectionString === undefined) {
-          new Logger("Database").log(
-            "No DATABASE_URL: the API runs without a database.",
-          );
-          return null;
-        }
-
+      useFactory: (configService: AppConfigService): Pool => {
         const pool = new Pool({
-          connectionString,
+          connectionString: configService.get("DATABASE_URL", { infer: true }),
           max: configService.get("DATABASE_POOL_MAX", { infer: true }),
         });
 
@@ -50,9 +39,9 @@ export const DATABASE_POOL = Symbol("DATABASE_POOL");
   exports: [DATABASE_POOL],
 })
 export class DatabaseModule implements OnApplicationShutdown {
-  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool | null) {}
+  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool) {}
 
   async onApplicationShutdown(): Promise<void> {
-    await this.pool?.end();
+    await this.pool.end();
   }
 }

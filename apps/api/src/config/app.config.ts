@@ -11,10 +11,9 @@ const secretsSchema = z.object({
   DATABASE_URL: z.preprocess(
     emptyToUndefined,
     z
-      .string()
+      .string({ error: "Required: a postgres:// connection string" })
       .trim()
-      .regex(/^postgres(ql)?:\/\//, "Must be a postgres:// connection string")
-      .optional(),
+      .regex(/^postgres(ql)?:\/\//, "Must be a postgres:// connection string"),
   ),
 });
 
@@ -33,17 +32,10 @@ const settingsSchema = z.object({
   PORT: z.coerce.number().int().positive().default(defaultPort),
 });
 
-const appConfigSchema = z
-  .object({ ...secretsSchema.shape, ...settingsSchema.shape })
-  .superRefine((config, context) => {
-    if (config.NODE_ENV === "production" && config.DATABASE_URL === undefined) {
-      context.addIssue({
-        code: "custom",
-        path: ["DATABASE_URL"],
-        message: "DATABASE_URL is required in production",
-      });
-    }
-  });
+const appConfigSchema = z.object({
+  ...secretsSchema.shape,
+  ...settingsSchema.shape,
+});
 
 export type AppConfig = z.infer<typeof appConfigSchema>;
 

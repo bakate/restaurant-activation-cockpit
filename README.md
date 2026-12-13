@@ -22,9 +22,10 @@ Milestone S1 in progress: a walking-skeleton API (health checks only) on Render,
 
 ```bash
 pnpm install
-cp apps/api/.env.example apps/api/.env   # optional: without DATABASE_URL the database is reported as disabled
+docker compose up -d                     # PostgreSQL 18 with an `app` and an `app_test` database
+cp apps/api/.env.example apps/api/.env
 pnpm --filter api dev                    # http://localhost:3000/api/health
-pnpm test && pnpm test:e2e               # e2e reads TEST_DATABASE_URL from apps/api/.env when it is set
+pnpm test && pnpm test:e2e               # e2e run against app_test, never against app
 ```
 
 ## Deploy
@@ -32,8 +33,8 @@ pnpm test && pnpm test:e2e               # e2e reads TEST_DATABASE_URL from apps
 Terraform provisions the Neon project and the Render web service, on free plans only. The state lives in HCP Terraform, in the `restaurant-activation-cockpit` workspace of the `teranga_pulse` organization, set to local execution mode.
 
 ```bash
-export NEON_API_KEY=... RENDER_API_KEY=... RENDER_OWNER_ID=...
 cd terraform
+set -a; source .env; set +a   # NEON_API_KEY, RENDER_API_KEY, RENDER_OWNER_ID (terraform/.env is git-ignored)
 terraform login       # once
 terraform init
 terraform apply       # then: curl "$(terraform output -raw api_health_url)"

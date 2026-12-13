@@ -14,7 +14,7 @@ import { HealthController } from "./health/presentation/health.controller";
       isGlobal: true,
       ignoreEnvFile: process.env.NODE_ENV === "test",
       validate: validateAppConfig,
-      // Without it, a setting the schema left undefined falls back to the raw process.env value (an empty DATABASE_URL, say).
+      // Every value comes from the validated schema: a setting it left undefined never falls back to raw process.env.
       skipProcessEnv: true,
     }),
     LoggerModule,

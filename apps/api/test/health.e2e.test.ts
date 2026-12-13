@@ -21,28 +21,25 @@ describe("Health HTTP API", () => {
     await system.close();
   });
 
-  it("Given the configured database, when readiness is checked, then the API reports the database state", async () => {
+  it("Given a reachable database, when readiness is checked, then the API reports it up", async () => {
     system = await createSystemUnderTest();
 
     const response = await system.checkReadiness();
 
     expect(response.status).toBe(200);
-    expect(response.body).toEqual({ status: "ok", database: system.database });
+    expect(response.body).toEqual({ status: "ok", database: "up" });
   });
 
-  it.runIf(process.env.DATABASE_URL !== "")(
-    "Given the database closed the idle connections, when readiness is checked, then the API reconnects",
-    async () => {
-      system = await createSystemUnderTest();
-      await system.checkReadiness();
-      await system.closeIdleDatabaseConnections();
+  it("Given the database closed the idle connections, when readiness is checked, then the API reconnects", async () => {
+    system = await createSystemUnderTest();
+    await system.checkReadiness();
+    await system.closeIdleDatabaseConnections();
 
-      const response = await system.checkReadiness();
+    const response = await system.checkReadiness();
 
-      expect(response.status).toBe(200);
-      expect(response.body).toEqual({ status: "ok", database: "up" });
-    },
-  );
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ status: "ok", database: "up" });
+  });
 
   it("Given an unreachable database, when readiness is checked, then the API answers an unavailable problem", async () => {
     system = await createSystemUnderTest({ database: "unreachable" });

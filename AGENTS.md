@@ -19,8 +19,10 @@ These template parts land when a module needs them, not before:
 
 - `tooling/openapi-codegen`: only if a web client calls a REST endpoint. The cockpit reads through GraphQL, so its client generator is `graphql-codegen` (ADR 0002).
 - Drizzle and its migrations: with the first table. Until then the API holds a bare `pg` pool.
-- OpenAPI documentation, rate limiting and the template's in-memory persistence: with the ingestion module.
+- OpenAPI documentation and rate limiting: with the ingestion module.
 - `CODING_STANDARDS.md`: its examples are the template's `todos` module; it is adapted to this domain with the first module.
+
+The template's in-memory persistence is not planned: dbt reads what ingestion lands in PostgreSQL, so the API always needs its database, in development and in e2e tests too (`docker compose up -d`).
 
 ## Main Constraints
 

@@ -14,12 +14,12 @@ type LivenessResponse = {
 
 type ReadinessResponse = {
   readonly status: "ok";
-  readonly database: "up" | "disabled";
+  readonly database: "up";
 };
 
 @Controller(HEALTH_CONTROLLER_PATH)
 export class HealthController {
-  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool | null) {}
+  constructor(@Inject(DATABASE_POOL) private readonly pool: Pool) {}
 
   // Render probes this route: it never touches the database, so Neon can suspend its compute when nobody uses the API.
   @Get("live")
@@ -29,10 +29,6 @@ export class HealthController {
 
   @Get()
   async check(): Promise<ReadinessResponse> {
-    if (this.pool === null) {
-      return { status: "ok", database: "disabled" };
-    }
-
     try {
       await this.pool.query("SELECT 1");
     } catch {
