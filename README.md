@@ -16,4 +16,29 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: repository bootstrap. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: a walking-skeleton API (health checks only) on Render, with a Neon database. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+
+## Run the API locally
+
+```bash
+pnpm install
+docker compose up -d                     # PostgreSQL 18 with an `app` and an `app_test` database
+cp apps/api/.env.example apps/api/.env
+pnpm --filter api dev                    # http://localhost:3000/api/health
+pnpm test && pnpm test:e2e               # e2e run against app_test, never against app
+```
+
+## Deploy
+
+Terraform provisions the Neon project and the Render web service, on free plans only. The state lives in HCP Terraform, in the `restaurant-activation-cockpit` workspace of the `teranga_pulse` organization, set to local execution mode.
+
+```bash
+cd terraform
+set -a; source .env; set +a   # NEON_API_KEY, RENDER_API_KEY, RENDER_OWNER_ID (terraform/.env is git-ignored)
+terraform login       # once
+terraform init
+terraform apply       # then: curl "$(terraform output -raw api_health_url)"
+terraform destroy     # removes both
+```
+
+Render rebuilds `apps/api/Dockerfile` on each push to `main`. It probes `/api/health/live`, which never touches the database, so Neon can suspend its compute; `/api/health` checks the database too.
