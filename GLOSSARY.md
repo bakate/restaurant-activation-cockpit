@@ -107,3 +107,19 @@ _Avoid_: seed, import (for the whole history)
 
 **Idempotency key**:
 The identifier a source gives each record. With the source, it identifies the record: the same key with the same payload is a duplicate and writes nothing; with another payload, the record is rejected and the stored one is kept.
+
+## Identity
+
+**Quarantine**:
+The CRM signatures dbt cannot match to exactly one back-office restaurant, set aside with their reason every night until they match (ADR 0003). A quarantined signature counts in no metric.
+
+**Unknown back-office ID**:
+A CRM signature naming a back-office ID the back-office never sends, usually a typo. The restaurant exists in the back-office under its own ID.
+
+**Re-signature**:
+A new CRM account signed for a back-office restaurant whose earlier account was cancelled before it: a churned restaurant coming back. Its commitment must not inherit the earlier account's history.
+_Avoid_: renewal, reactivation
+
+**CRM duplicate**:
+A second CRM account signed for a back-office restaurant whose earlier account is still under contract: the same deal entered twice, sometimes days later and with a different spelling. What tells it from a re-signature is only whether the earlier account was cancelled before the later signature.
+_Avoid_: duplicate (alone: a duplicate is a record received twice under one idempotency key)
