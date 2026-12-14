@@ -11,7 +11,7 @@ import {
   bookingsPath,
 } from "@workspace/ingestion-contract/booking";
 import {
-  type CrmSignatureRecord,
+  type CrmRecord,
   crmImportsPath,
 } from "@workspace/ingestion-contract/crm-import";
 import type { IngestionSource } from "@workspace/ingestion-contract/import-batch";
@@ -111,7 +111,7 @@ export const createSystemUnderTest = async ({
         );
       }
     },
-    importCrm: (records: ReadonlyArray<CrmSignatureRecord | object>) =>
+    importCrm: (records: ReadonlyArray<CrmRecord | object>) =>
       http().post(crmImportsRoute).send({ records }),
     sendCrmImportBody: (body: object) =>
       http().post(crmImportsRoute).send(body),

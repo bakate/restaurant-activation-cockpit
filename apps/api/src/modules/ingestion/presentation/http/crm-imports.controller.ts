@@ -8,7 +8,7 @@ import {
 } from "@nestjs/common";
 import {
   crmImportsPath,
-  crmSignatureRecordSchema,
+  crmRecordSchema,
 } from "@workspace/ingestion-contract/crm-import";
 import {
   type ImportBatchResponse,
@@ -20,9 +20,11 @@ import { IngestImportBatchUseCase } from "#src/modules/ingestion/application/use
 import { ZodValidationPipe } from "#src/shared/presentation/zod-validation.pipe";
 import { createImportIngestion } from "./import-batch-http";
 
+// A signature and a cancellation are two records of one import: a cancellation never updates its
+// signature.
 const ingestCrmImport = createImportIngestion({
   source: "crm",
-  schema: crmSignatureRecordSchema,
+  schema: crmRecordSchema,
 });
 
 // A request whose envelope is invalid is a 400 and stores nothing.

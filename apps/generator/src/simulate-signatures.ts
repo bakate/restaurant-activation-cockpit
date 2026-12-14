@@ -74,6 +74,7 @@ const simulateSignature = ({
 
   return {
     idempotencyKey: `crm-signature:${crmAccountId}`,
+    type: "contract-signed",
     crmAccountId,
     backOfficeRestaurantId,
     restaurantName: `${random.pick(nameHeads)} ${random.pick(nameTails)}`,

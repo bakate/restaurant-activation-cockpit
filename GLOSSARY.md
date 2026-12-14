@@ -43,7 +43,7 @@ The first 30 days after a restaurant goes live.
 The first 3 months of a contract, after which the restaurant can cancel each month.
 
 **Churned**:
-The restaurant cancelled its contract.
+The restaurant cancelled its contract: it is churned from the day its contract cancellation takes effect.
 _Avoid_: lost, inactive
 
 ## Bookings
@@ -81,7 +81,11 @@ An email the AI writes from computed facts only. The account manager reviews, ed
 ## Ingestion
 
 **CRM import**:
-The restaurants signed in the CRM on one day, sent to the API by the generator in imports of at most 200 records.
+The contracts signed and cancelled in the CRM on one day, sent to the API by the generator in imports of at most 200 records.
+
+**Contract cancellation**:
+A CRM record saying that a restaurant's contract ends on a date. It names the CRM account, never the back-office restaurant: dbt finds the restaurant through that account's signature, whichever arrived first.
+_Avoid_: churn event, termination
 
 **Back-office event**:
 A fact the back-office records about a restaurant at one instant: photos uploaded, menu published, slots opened, or going live. A later change is a new event.
