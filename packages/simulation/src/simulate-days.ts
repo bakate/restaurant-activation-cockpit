@@ -78,7 +78,7 @@ export const simulateDays = ({
       day: toDay(sentOn),
       records: {
         crm: [
-          ...(signaturesByDay.get(sentOn) ?? []),
+          ...(signaturesByDay.get(sentOn) ?? []).map(({ record }) => record),
           ...deliveries.flatMap((delivery) =>
             delivery.source === "crm" ? [delivery.record()] : [],
           ),

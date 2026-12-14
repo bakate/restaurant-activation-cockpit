@@ -3,13 +3,11 @@ import type {
   BookingRecord,
   BookingStatus,
 } from "@workspace/ingestion-contract/booking";
-import type {
-  CrmCancellationRecord,
-  CrmSignatureRecord,
-} from "@workspace/ingestion-contract/crm-import";
+import type { CrmCancellationRecord } from "@workspace/ingestion-contract/crm-import";
 import { platformTimeZone } from "@workspace/ingestion-contract/import-batch";
 
 import { createSeededRandom, type SeededRandom } from "./seeded-random";
+import type { SimulatedSignature } from "./simulate-signatures";
 
 // A day as a count of days since 1970-01-01: a lifecycle does its date arithmetic on integers.
 export type DayNumber = number;
@@ -131,20 +129,31 @@ const instantOn = ({
 // New draws go after the existing ones: an earlier draw never moves, nor the records it makes.
 export const simulateLifecycle = ({
   seed,
-  signature,
+  signature: { record: signature, identityAnomaly },
 }: {
   readonly seed: number;
-  readonly signature: CrmSignatureRecord;
+  readonly signature: SimulatedSignature;
 }): ReadonlyArray<Delivery> => {
+  // A re-signature or a CRM duplicate has no lifecycle of its own: its restaurant already has one
+  // under its first CRM account.
+  if (
+    identityAnomaly === "re-signature" ||
+    identityAnomaly === "crm-duplicate"
+  ) {
+    return [];
+  }
+
   const random = createSeededRandom(
     `${seed}:lifecycle:${signature.crmAccountId}`,
   );
   const deliveries: Array<Delivery> = [];
 
-  // The back-office always knows its own ID, even when the CRM record lacks it.
+  // The back-office always knows its own ID, even when the CRM record lacks it or names another.
   const fallbackRestaurantId = `BO-${random.identifier(8)}`;
   const backOfficeRestaurantId =
-    signature.backOfficeRestaurantId ?? fallbackRestaurantId;
+    identityAnomaly === "unknown-back-office-id"
+      ? fallbackRestaurantId
+      : (signature.backOfficeRestaurantId ?? fallbackRestaurantId);
 
   const deliver = (
     delivery:

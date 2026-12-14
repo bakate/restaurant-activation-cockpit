@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { simulateDay, simulateDays } from "./simulate-days";
-import { firstSignatureDay } from "./simulate-signatures";
+import { firstSignatureDay, simulateSignatures } from "./simulate-signatures";
 
 const daysOfMarch2027 = Array.from(
   { length: 31 },
@@ -69,6 +69,44 @@ describe("simulate-day: the signed restaurants of one day, from a seed", () => {
     );
 
     expect(new Set(keys).size).toBe(keys.length);
+  });
+});
+
+describe("simulate-signatures: the identity anomalies dbt quarantines, over a month", () => {
+  const signatures = daysOfMarch2027.flatMap((day) =>
+    simulateSignatures({ seed: 42, day }),
+  );
+
+  const rateOf = (identityAnomaly: string): number =>
+    signatures.filter(
+      (signature) => signature.identityAnomaly === identityAnomaly,
+    ).length / signatures.length;
+
+  it("Given a month of days, when each is simulated, then about 5% of the signatures have no back-office ID", () => {
+    expect(rateOf("missing-back-office-id")).toBeGreaterThanOrEqual(0.03);
+    expect(rateOf("missing-back-office-id")).toBeLessThanOrEqual(0.07);
+    for (const { record, identityAnomaly } of signatures) {
+      expect(record.backOfficeRestaurantId === null).toBe(
+        identityAnomaly === "missing-back-office-id",
+      );
+    }
+  });
+
+  it("Given a month of days, when each is simulated, then a few signatures name an unknown back-office ID, are re-signatures or are CRM duplicates", () => {
+    for (const identityAnomaly of [
+      "unknown-back-office-id",
+      "re-signature",
+      "crm-duplicate",
+    ]) {
+      expect(rateOf(identityAnomaly)).toBeGreaterThan(0);
+      expect(rateOf(identityAnomaly)).toBeLessThanOrEqual(0.03);
+    }
+  });
+
+  it("Given a month of days, when each is simulated twice, then the anomalies are identical", () => {
+    expect(
+      daysOfMarch2027.flatMap((day) => simulateSignatures({ seed: 42, day })),
+    ).toEqual(signatures);
   });
 });
 
@@ -282,10 +320,68 @@ describe("simulate-days: 12 months of history", () => {
     return seatedInWindow >= 10 ? "activated" : "not-activated";
   };
 
-  // Signed early enough for their whole 6 months to be in the history; a CRM record without a
-  // back-office ID cannot be matched to its restaurant, as in dbt (ADR 0003).
+  // The four quarantine reasons of ADR 0003, read from the records alone, as dbt will.
+  const sentBackOfficeIds = new Set(
+    backOfficeEvents.map(
+      ({ backOfficeRestaurantId }) => backOfficeRestaurantId,
+    ),
+  );
+  const signaturesByBackOfficeId = Map.groupBy(
+    signatures.flatMap((signature) =>
+      signature.backOfficeRestaurantId === null
+        ? []
+        : [
+            {
+              ...signature,
+              backOfficeRestaurantId: signature.backOfficeRestaurantId,
+            },
+          ],
+    ),
+    ({ backOfficeRestaurantId }) => backOfficeRestaurantId,
+  );
+  const quarantineReasonOf = (
+    signature: (typeof signatures)[number],
+  ):
+    | "missing-back-office-id"
+    | "unknown-back-office-id"
+    | "re-signature"
+    | "crm-duplicate"
+    | undefined => {
+    if (signature.backOfficeRestaurantId === null) {
+      return "missing-back-office-id";
+    }
+    if (!sentBackOfficeIds.has(signature.backOfficeRestaurantId)) {
+      return "unknown-back-office-id";
+    }
+
+    const earlier = (
+      signaturesByBackOfficeId.get(signature.backOfficeRestaurantId) ?? []
+    ).filter(
+      ({ signedOn, crmAccountId }) =>
+        signedOn <= signature.signedOn &&
+        crmAccountId !== signature.crmAccountId,
+    );
+
+    if (earlier.length === 0) {
+      return undefined;
+    }
+
+    return earlier.every(({ crmAccountId }) => {
+      const cancelledOn = cancelledOnByAccount.get(crmAccountId);
+
+      return cancelledOn !== undefined && cancelledOn < signature.signedOn;
+    })
+      ? "re-signature"
+      : "crm-duplicate";
+  };
+
+  // Signed early enough for their whole 6 months to be in the history, and matched to exactly one
+  // back-office restaurant: a quarantined signature counts in no metric (ADR 0003).
   const followedSignatures = signatures.flatMap((signature) =>
     signature.backOfficeRestaurantId !== null &&
+    quarantineReasonOf(signature) === undefined &&
+    (signaturesByBackOfficeId.get(signature.backOfficeRestaurantId) ?? [])
+      .length === 1 &&
     signature.signedOn <= "2026-06-14"
       ? [
           {
@@ -329,6 +425,29 @@ describe("simulate-days: 12 months of history", () => {
     expect(
       new Set(signatures.map(({ accountManagerId }) => accountManagerId)).size,
     ).toBe(12);
+  });
+
+  it("Given 12 months, when they are simulated, then dbt finds every quarantine reason in the records, at about the generated rates", () => {
+    const rateOf = (reason: string): number =>
+      shareOf(
+        signatures,
+        (signature) => quarantineReasonOf(signature) === reason,
+      );
+
+    expect(rateOf("missing-back-office-id")).toBeGreaterThanOrEqual(0.04);
+    expect(rateOf("missing-back-office-id")).toBeLessThanOrEqual(0.06);
+    expect(rateOf("unknown-back-office-id")).toBeGreaterThanOrEqual(0.005);
+    expect(rateOf("unknown-back-office-id")).toBeLessThanOrEqual(0.015);
+    expect(rateOf("crm-duplicate")).toBeGreaterThanOrEqual(0.005);
+    expect(rateOf("crm-duplicate")).toBeLessThanOrEqual(0.015);
+    expect(rateOf("re-signature")).toBeGreaterThanOrEqual(0.002);
+    expect(rateOf("re-signature")).toBeLessThanOrEqual(0.01);
+  });
+
+  it("Given 12 months, when they are simulated, then every re-signature and CRM duplicate has its own idempotency key, so ingestion stores it", () => {
+    const keys = signatures.map(({ idempotencyKey }) => idempotencyKey);
+
+    expect(new Set(keys).size).toBe(keys.length);
   });
 
   it("Given 12 months, when they are simulated, then about 15% of the signed restaurants stay blocked", () => {
