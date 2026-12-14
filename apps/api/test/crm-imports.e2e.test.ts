@@ -1,4 +1,7 @@
-import type { CrmSignatureRecord } from "@workspace/ingestion-contract/crm-import";
+import type {
+  CrmCancellationRecord,
+  CrmSignatureRecord,
+} from "@workspace/ingestion-contract/crm-import";
 import {
   maximumImportBodyBytes,
   maximumRecordsPerImport,
@@ -20,6 +23,7 @@ const signedRestaurant = (
   overrides: Partial<CrmSignatureRecord> = {},
 ): CrmSignatureRecord => ({
   idempotencyKey: `crm-signature:${crmAccountId}`,
+  type: "contract-signed",
   crmAccountId,
   backOfficeRestaurantId: `BO-${crmAccountId}`,
   restaurantName: "Le Comptoir du Marché",
@@ -31,6 +35,17 @@ const signedRestaurant = (
   ...overrides,
 });
 
+const cancelledContract = (
+  crmAccountId: string,
+  overrides: Partial<CrmCancellationRecord> = {},
+): CrmCancellationRecord => ({
+  idempotencyKey: `crm-cancellation:${crmAccountId}`,
+  type: "contract-cancelled",
+  crmAccountId,
+  cancelledOn: "2027-06-02",
+  ...overrides,
+});
+
 // The largest record the contract accepts: every field at its maximum length, in a character
 // JSON escapes into six bytes.
 const largestValidRecord = (index: number): CrmSignatureRecord => {
@@ -39,6 +54,7 @@ const largestValidRecord = (index: number): CrmSignatureRecord => {
 
   return {
     idempotencyKey: key,
+    type: "contract-signed",
     crmAccountId: `${index}${escapedText(63)}`.slice(0, 64),
     backOfficeRestaurantId: escapedText(64),
     restaurantName: escapedText(200),
@@ -188,6 +204,97 @@ describe("CRM import HTTP API", () => {
     ]);
 
     expect(response.body.importBatch).toMatchObject({ storedCount: 2 });
+  });
+
+  it("Given a signature and a contract cancellation in one CRM import, when it is sent, then both land in the raw schema", async () => {
+    const records = [signedRestaurant("CRM-A"), cancelledContract("CRM-B")];
+
+    const response = await system.importCrm(records);
+
+    expect(response.status).toBe(201);
+    expect(response.body.importBatch).toMatchObject({
+      recordCount: 2,
+      storedCount: 2,
+    });
+    expect(await system.storedCrmRecords()).toEqual(
+      records
+        .toSorted((left, right) =>
+          left.idempotencyKey < right.idempotencyKey ? -1 : 1,
+        )
+        .map(({ idempotencyKey, ...payload }) => ({
+          idempotencyKey,
+          payload,
+        })),
+    );
+  });
+
+  it("Given a contract cancellation whose signature has not arrived, when it is sent, then it is stored: matching happens in dbt", async () => {
+    const response = await system.importCrm([cancelledContract("CRM-LATE")]);
+
+    expect(response.body.importBatch).toMatchObject({ storedCount: 1 });
+  });
+
+  it.each([
+    {
+      case: "without a cancellation date",
+      record: (({ cancelledOn: _, ...rest }) => rest)(
+        cancelledContract("CRM-B"),
+      ),
+      pointer: "/records/1/cancelledOn",
+    },
+    {
+      case: "without a CRM account",
+      record: (({ crmAccountId: _, ...rest }) => rest)(
+        cancelledContract("CRM-B"),
+      ),
+      pointer: "/records/1/crmAccountId",
+    },
+    {
+      case: "with a field the contract does not know",
+      record: { ...cancelledContract("CRM-B"), reason: "too expensive" },
+      pointer: "/records/1/reason",
+    },
+  ])(
+    "Given a contract cancellation $case, when the CRM import is sent, then only that record is rejected",
+    async ({ record, pointer }) => {
+      const response = await system.importCrm([
+        signedRestaurant("CRM-A"),
+        record,
+      ]);
+
+      expect(response.body.importBatch).toMatchObject({
+        storedCount: 1,
+        rejectedCount: 1,
+      });
+      expect(response.body.records[1]).toMatchObject({
+        idempotencyKey: "crm-cancellation:CRM-B",
+        outcome: "rejected",
+        problem: {
+          type: ingestionProblems.invalidRecord.type,
+          errors: expect.arrayContaining([
+            expect.objectContaining({ pointer }),
+          ]),
+        },
+      });
+    },
+  );
+
+  it("Given a stored contract cancellation, when it is sent again, then it is a duplicate; with another date, it is rejected and the stored one is kept", async () => {
+    await system.importCrm([cancelledContract("CRM-A")]);
+    const storedBefore = await system.storedCrmRecords();
+
+    const response = await system.importCrm([
+      cancelledContract("CRM-A"),
+      cancelledContract("CRM-A", { cancelledOn: "2027-07-02" }),
+    ]);
+
+    expect(
+      response.body.records.map(({ outcome }: { outcome: string }) => outcome),
+    ).toEqual(["duplicate", "rejected"]);
+    expect(response.body.records[1].problem.type).toBe(
+      ingestionProblems.idempotencyKeyConflict.type,
+    );
+    expect(await system.storedCrmRecords()).toEqual(storedBefore);
   });
 
   it.each([
