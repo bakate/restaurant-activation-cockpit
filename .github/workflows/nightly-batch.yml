@@ -1,0 +1,102 @@
+name: Nightly batch
+
+# Simulates today in Paris and sends it to the production API, as the sources would at the end of
+# their day. Ingestion is idempotent: a rerun of the same day stores nothing new. A day missed for
+# longer is caught up with the backfill workflow, whose clock keeps late statuses on time.
+
+permissions:
+  contents: read
+
+on:
+  schedule:
+    # 21:00 in Paris in winter, 22:00 in summer: after the restaurants' service has been booked.
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+    inputs:
+      day:
+        description: "Day to simulate (YYYY-MM-DD). Empty: today in Paris."
+        required: false
+        type: string
+
+# One production ingestion at a time: the nightly batch never overlaps a backfill.
+concurrency:
+  group: production-ingestion
+  cancel-in-progress: false
+
+env:
+  SIMULATION_SEED: 42
+
+jobs:
+  simulate-day:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    outputs:
+      day: ${{ steps.day.outputs.day }}
+    env:
+      API_URL: ${{ vars.API_URL }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7 # v7 supports SHA-256 repositories, like this one
+
+      # Before setup-node: Node 25 and later no longer ship Corepack. The version comes from packageManager.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+
+      - name: Install the generator's dependencies
+        run: pnpm install --frozen-lockfile --filter "generator..."
+
+      - name: Pick the day
+        id: day
+        env:
+          REQUESTED_DAY: ${{ inputs.day }}
+        run: echo "day=${REQUESTED_DAY:-$(TZ=Europe/Paris date +%F)}" >> "$GITHUB_OUTPUT"
+
+      # Render's free plan sleeps after 15 minutes and Neon suspends its compute: the readiness
+      # check wakes both before the first import, so a cold start never fails a request.
+      - name: Wake the API and its database
+        run: >-
+          curl --fail --silent --show-error --retry 10 --retry-delay 15 --retry-all-errors
+          --max-time 60 "$API_URL/api/health"
+
+      - name: Simulate the day and send it
+        env:
+          DAY: ${{ steps.day.outputs.day }}
+        run: pnpm --filter generator simulate-day --seed "$SIMULATION_SEED" --day "$DAY" --api-url "$API_URL/api"
+
+  # On top of GitHub's email: one open issue gathers the failures until someone closes it.
+  report-failure:
+    needs: simulate-day
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open or comment the "Nightly batch failed" issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          DAY: ${{ needs.simulate-day.outputs.day }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly batch failed"
+          body="The nightly batch failed${DAY:+ for $DAY}: $RUN_URL
+
+          Rerun the workflow once the cause is fixed: ingestion is idempotent. A day missed for more than a day is caught up with the backfill workflow."
+          number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
+            --jq "map(select(.title == \"$title\")) | first | .number // empty")
+
+          if [ -n "$number" ]; then
+            gh issue comment "$number" --body "$body"
+          else
+            gh issue create --title "$title" --body "$body"
+          fi

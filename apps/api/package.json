@@ -10,6 +10,7 @@
     }
   },
   "scripts": {
+    "backfill": "tsx --conditions=development src/modules/ingestion/presentation/cli/backfill.cli.ts",
     "build": "tsc -p tsconfig.build.json",
     "check": "biome check .",
     "clean": "rm -rf dist coverage .turbo .cache",
@@ -31,6 +32,7 @@
     "@nestjs/platform-express": "11.1.28",
     "@nestjs/throttler": "6.5.0",
     "@workspace/ingestion-contract": "workspace:*",
+    "@workspace/simulation": "workspace:*",
     "drizzle-orm": "catalog:",
     "helmet": "8.2.0",
     "nestjs-pino": "5.3.2",

@@ -3,26 +3,33 @@ import type {
   BookingRecord,
   BookingStatus,
 } from "@workspace/ingestion-contract/booking";
-import type { CrmSignatureRecord } from "@workspace/ingestion-contract/crm-import";
+import type {
+  CrmCancellationRecord,
+  CrmSignatureRecord,
+} from "@workspace/ingestion-contract/crm-import";
 import { platformTimeZone } from "@workspace/ingestion-contract/import-batch";
 
 import { createSeededRandom, type SeededRandom } from "./seeded-random";
-import { simulateSignatures } from "./simulate-signatures";
 
 // A day as a count of days since 1970-01-01: a lifecycle does its date arithmetic on integers.
-type DayNumber = number;
+export type DayNumber = number;
 
 const millisecondsPerDay = 86_400_000;
 
-const toDayNumber = (day: string): DayNumber =>
+export const toDayNumber = (day: string): DayNumber =>
   Date.parse(`${day}T00:00:00Z`) / millisecondsPerDay;
 
-const toDay = (dayNumber: DayNumber): string =>
+export const toDay = (dayNumber: DayNumber): string =>
   new Date(dayNumber * millisecondsPerDay).toISOString().slice(0, 10);
 
 // One record the lifecycle produces, and the day the generator sends it on. Every random draw is
 // made when the lifecycle is computed; `record` only formats, so a day formats only its own.
-type Delivery =
+export type Delivery =
+  | {
+      readonly source: "crm";
+      readonly sentOn: DayNumber;
+      readonly record: () => CrmCancellationRecord;
+    }
   | {
       readonly source: "back-office";
       readonly sentOn: DayNumber;
@@ -62,14 +69,38 @@ const noShowReportDelayDays = [0, 1, 1, 2, 2, 3, 4, 5, 6] as const;
 const lateDeliveryRate = 0.01;
 const duplicateDeliveryRate = 0.01;
 
-// The oldest signature whose records can still be sent today: going live, then the bookings,
-// their no-shows and a late delivery.
-const lifecycleSpanDays =
-  liveDelayDays.maximum +
-  bookingDaysAfterLive +
-  maximumBookingLeadDays +
-  Math.max(...noShowReportDelayDays) +
-  1;
+// "Activated" as ADR 0001 defines it, with the generator's own constants and never dbt's settings:
+// the history must not change when the thresholds are tuned, or their validation would be circular.
+const activationWindowDays = 30;
+const activationSeatedBookingCount = 10;
+
+type Outcome = "blocked" | "activated" | "not-activated";
+
+// The share of restaurants that cancel within 6 months, by outcome: the gap between activated and
+// not-activated restaurants is what validating ADR 0001's threshold must find in the history.
+const churnRateByOutcome = {
+  activated: 0.1,
+  "not-activated": 0.35,
+  blocked: 0.5,
+} as const satisfies Record<Outcome, number>;
+
+// Most cancel when the commitment ends; the others at the end of month 4 or 5.
+const commitmentMonths = 3;
+const commitmentEndCancellationRate = 0.7;
+const laterCancellationMonths = [4, 5] as const;
+
+// The oldest signature whose records can still be sent today: its last booking's no-show or its
+// latest cancellation, delivered a day late. Derived from the constants above, so changing one of
+// them never drops a record from a day; a month is counted as 31 days, an upper bound.
+const longestMonthDays = 31;
+export const lifecycleSpanDays =
+  Math.max(
+    liveDelayDays.maximum +
+      bookingDaysAfterLive +
+      maximumBookingLeadDays +
+      Math.max(...noShowReportDelayDays),
+    Math.max(commitmentMonths, ...laterCancellationMonths) * longestMonthDays,
+  ) + 1;
 
 // An instant on a day in Paris, with its offset, as the sources send it. The time is drawn now;
 // the instant is formatted when the record is.
@@ -94,10 +125,11 @@ const instantOn = ({
       .toString({ timeZoneName: "never" });
 };
 
-// Every record of one signed restaurant, from its signature to its last booking. A pure function
-// of the seed and the signature: each day of the simulation recomputes it and keeps its own
-// deliveries, so a record sent late is sent on exactly one later day.
-const simulateLifecycle = ({
+// Every record of one signed restaurant after its signature: its back-office events, its bookings
+// and, if it churns, its contract cancellation. A pure function of the seed and the signature, so
+// computing it again gives the same records, and a record sent late is sent on exactly one day.
+// New draws go after the existing ones: an earlier draw never moves, nor the records it makes.
+export const simulateLifecycle = ({
   seed,
   signature,
 }: {
@@ -116,6 +148,10 @@ const simulateLifecycle = ({
 
   const deliver = (
     delivery:
+      | {
+          readonly source: "crm";
+          readonly record: () => CrmCancellationRecord;
+        }
       | {
           readonly source: "back-office";
           readonly record: () => BackOfficeEventRecord;
@@ -170,13 +206,120 @@ const simulateLifecycle = ({
     );
   };
 
+  // Goes live, receives bookings and tells whether it activated.
+  const goLive = (liveOn: DayNumber): Outcome => {
+    backOfficeEvent(liveOn, { type: "went-live" });
+
+    const dailyBookingChance = random.pick(dailyBookingChances);
+    let seatedBookingsInWindow = 0;
+
+    for (let offset = 0; offset < bookingDaysAfterLive; offset += 1) {
+      const bookedFor = liveOn + offset;
+      const bookingCount =
+        random.next() < dailyBookingChance ? random.integerBetween(1, 2) : 0;
+
+      for (let booking = 0; booking < bookingCount; booking += 1) {
+        const bookingId = `BK-${random.identifier(10)}`;
+        const lead = Math.min(
+          random.integerBetween(0, maximumBookingLeadDays),
+          offset,
+        );
+        const madeOn = bookedFor - lead;
+        const partySize = random.integerBetween(1, 8);
+        const madeAt = instantOn({ random, day: madeOn, closingHour: 18 });
+
+        deliver(
+          {
+            source: "bookings",
+            record: () => ({
+              idempotencyKey: `booking:${bookingId}`,
+              type: "booking-made",
+              bookingId,
+              backOfficeRestaurantId,
+              bookedFor: toDay(bookedFor),
+              partySize,
+              madeAt: madeAt(),
+            }),
+          },
+          madeOn,
+        );
+
+        const statusChange = (
+          status: BookingStatus,
+          reportedOn: DayNumber,
+        ): void => {
+          const reportedAt = instantOn({ random, day: reportedOn });
+
+          deliver(
+            {
+              source: "bookings",
+              record: () => ({
+                idempotencyKey: `booking-status-change:${bookingId}:${status}`,
+                type: "booking-status-changed",
+                bookingId,
+                backOfficeRestaurantId,
+                bookedFor: toDay(bookedFor),
+                status,
+                reportedAt: reportedAt(),
+              }),
+            },
+            reportedOn,
+          );
+        };
+        const fate = random.next();
+
+        if (fate < cancellationRate) {
+          statusChange("cancelled", madeOn + random.integerBetween(0, lead));
+        } else if (fate < cancellationRate + noShowRate) {
+          statusChange(
+            "no-show",
+            bookedFor + random.pick(noShowReportDelayDays),
+          );
+        } else if (offset < activationWindowDays) {
+          seatedBookingsInWindow += 1;
+        }
+      }
+    }
+
+    return seatedBookingsInWindow >= activationSeatedBookingCount
+      ? "activated"
+      : "not-activated";
+  };
+
+  // A churned restaurant's contract is cancelled from a month anniversary of its signature.
+  const churn = (outcome: Outcome): void => {
+    if (random.next() >= churnRateByOutcome[outcome]) {
+      return;
+    }
+
+    const months =
+      random.next() < commitmentEndCancellationRate
+        ? commitmentMonths
+        : random.pick(laterCancellationMonths);
+    const cancelledOn = Temporal.PlainDate.from(signature.signedOn)
+      .add({ months })
+      .toString();
+
+    deliver(
+      {
+        source: "crm",
+        record: () => ({
+          idempotencyKey: `crm-cancellation:${signature.crmAccountId}`,
+          type: "contract-cancelled",
+          crmAccountId: signature.crmAccountId,
+          cancelledOn,
+        }),
+      },
+      toDayNumber(cancelledOn),
+    );
+  };
+
   const signedOn = toDayNumber(signature.signedOn);
   const blocked = random.next() < blockedRate;
   const liveDelay = random.integerBetween(
     liveDelayDays.minimum,
     liveDelayDays.maximum,
   );
-  const liveOn = signedOn + liveDelay;
   const beforeLive = () => signedOn + random.integerBetween(1, liveDelay - 1);
 
   if (random.next() < photosRate) {
@@ -202,108 +345,7 @@ const simulateLifecycle = ({
     });
   }
 
-  if (blocked) {
-    return deliveries;
-  }
-
-  backOfficeEvent(liveOn, { type: "went-live" });
-
-  const dailyBookingChance = random.pick(dailyBookingChances);
-
-  for (let offset = 0; offset < bookingDaysAfterLive; offset += 1) {
-    const bookedFor = liveOn + offset;
-    const bookingCount =
-      random.next() < dailyBookingChance ? random.integerBetween(1, 2) : 0;
-
-    for (let booking = 0; booking < bookingCount; booking += 1) {
-      const bookingId = `BK-${random.identifier(10)}`;
-      const lead = Math.min(
-        random.integerBetween(0, maximumBookingLeadDays),
-        offset,
-      );
-      const madeOn = bookedFor - lead;
-      const partySize = random.integerBetween(1, 8);
-      const madeAt = instantOn({ random, day: madeOn, closingHour: 18 });
-
-      deliver(
-        {
-          source: "bookings",
-          record: () => ({
-            idempotencyKey: `booking:${bookingId}`,
-            type: "booking-made",
-            bookingId,
-            backOfficeRestaurantId,
-            bookedFor: toDay(bookedFor),
-            partySize,
-            madeAt: madeAt(),
-          }),
-        },
-        madeOn,
-      );
-
-      const statusChange = (
-        status: BookingStatus,
-        reportedOn: DayNumber,
-      ): void => {
-        const reportedAt = instantOn({ random, day: reportedOn });
-
-        deliver(
-          {
-            source: "bookings",
-            record: () => ({
-              idempotencyKey: `booking-status-change:${bookingId}:${status}`,
-              type: "booking-status-changed",
-              bookingId,
-              backOfficeRestaurantId,
-              bookedFor: toDay(bookedFor),
-              status,
-              reportedAt: reportedAt(),
-            }),
-          },
-          reportedOn,
-        );
-      };
-      const fate = random.next();
-
-      if (fate < cancellationRate) {
-        statusChange("cancelled", madeOn + random.integerBetween(0, lead));
-      } else if (fate < cancellationRate + noShowRate) {
-        statusChange("no-show", bookedFor + random.pick(noShowReportDelayDays));
-      }
-    }
-  }
+  churn(blocked ? "blocked" : goLive(signedOn + liveDelay));
 
   return deliveries;
-};
-
-// The back-office events and bookings sent on one day. They come from restaurants signed on
-// earlier days: every signature old enough to still send a record today is recomputed from the
-// seed, and its lifecycle keeps only the records sent on this day.
-export const simulateRecordsSentOn = ({
-  seed,
-  day,
-}: {
-  readonly seed: number;
-  readonly day: string;
-}): {
-  readonly backOfficeEvents: ReadonlyArray<BackOfficeEventRecord>;
-  readonly bookings: ReadonlyArray<BookingRecord>;
-} => {
-  const sentOn = toDayNumber(day);
-  const deliveries = Array.from(
-    { length: lifecycleSpanDays + 1 },
-    (_, daysAgo) => toDay(sentOn - daysAgo),
-  )
-    .flatMap((signedOn) => simulateSignatures({ seed, day: signedOn }))
-    .flatMap((signature) => simulateLifecycle({ seed, signature }))
-    .filter((delivery) => delivery.sentOn === sentOn);
-
-  return {
-    backOfficeEvents: deliveries.flatMap((delivery) =>
-      delivery.source === "back-office" ? [delivery.record()] : [],
-    ),
-    bookings: deliveries.flatMap((delivery) =>
-      delivery.source === "bookings" ? [delivery.record()] : [],
-    ),
-  };
 };

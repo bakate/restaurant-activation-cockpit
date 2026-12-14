@@ -13,6 +13,11 @@ const missingBackOfficeIdRate = 0.02;
 
 const accountManagerCount = 12;
 
+// Tablée signs its first restaurant on this day: the history starts with no restaurant signed
+// before it, so no back-office event, booking or cancellation arrives without its signature. The
+// backfill starts here (README).
+export const firstSignatureDay = "2025-12-15";
+
 // Paris appears more than once: it weighs more in the draw.
 const cities = [
   { city: "Paris", postalCode: "75011" },
@@ -94,6 +99,10 @@ export const simulateSignatures = ({
   readonly seed: number;
   readonly day: string;
 }): ReadonlyArray<CrmSignatureRecord> => {
+  if (day < firstSignatureDay) {
+    return [];
+  }
+
   const random = createSeededRandom(`${seed}:${day}`);
   const { minimum, maximum } = isWeekend(day)
     ? signaturesPerDay.weekend
