@@ -1,4 +1,4 @@
-import { maximumRecordsPerImport } from "@workspace/ingestion-contract/crm-import";
+import { maximumRecordsPerImport } from "@workspace/ingestion-contract/import-batch";
 import { describe, expect, it } from "vitest";
 
 import { splitIntoImports } from "./split-into-imports";

@@ -1,5 +1,5 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
-import { maximumImportBodyBytes } from "@workspace/ingestion-contract/crm-import";
+import { maximumImportBodyBytes } from "@workspace/ingestion-contract/import-batch";
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 

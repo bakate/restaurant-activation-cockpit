@@ -11,10 +11,16 @@ import {
 } from "./application/ports/import-batch-repository.port";
 import { IngestImportBatchUseCase } from "./application/use-cases/ingest-import-batch.use-case";
 import { DrizzleImportBatchRepository } from "./infrastructure/persistence/drizzle-import-batch.repository";
+import { BackOfficeEventsController } from "./presentation/http/back-office-events.controller";
+import { BookingsController } from "./presentation/http/bookings.controller";
 import { CrmImportsController } from "./presentation/http/crm-imports.controller";
 
 @Module({
-  controllers: [CrmImportsController],
+  controllers: [
+    CrmImportsController,
+    BackOfficeEventsController,
+    BookingsController,
+  ],
   providers: [
     {
       provide: IMPORT_BATCH_REPOSITORY,

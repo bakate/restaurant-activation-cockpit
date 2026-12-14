@@ -3,9 +3,21 @@
   "version": "0.1.0",
   "private": true,
   "exports": {
+    "./import-batch": {
+      "development": "./src/import-batch.ts",
+      "default": "./dist/import-batch.js"
+    },
     "./crm-import": {
       "development": "./src/crm-import.ts",
       "default": "./dist/crm-import.js"
+    },
+    "./back-office-event": {
+      "development": "./src/back-office-event.ts",
+      "default": "./dist/back-office-event.js"
+    },
+    "./booking": {
+      "development": "./src/booking.ts",
+      "default": "./dist/booking.js"
     }
   },
   "scripts": {

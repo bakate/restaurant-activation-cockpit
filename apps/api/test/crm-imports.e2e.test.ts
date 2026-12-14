@@ -1,8 +1,8 @@
+import type { CrmSignatureRecord } from "@workspace/ingestion-contract/crm-import";
 import {
-  type CrmSignatureRecord,
   maximumImportBodyBytes,
   maximumRecordsPerImport,
-} from "@workspace/ingestion-contract/crm-import";
+} from "@workspace/ingestion-contract/import-batch";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { ingestionProblems } from "#src/modules/ingestion/presentation/http/ingestion-problems";

@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 
-export const ingestionSources = ["crm"] as const;
-
-export type IngestionSource = (typeof ingestionSources)[number];
+// The contract owns the list of sources: a new source is one edit there.
+export {
+  type IngestionSource,
+  ingestionSources,
+} from "@workspace/ingestion-contract/import-batch";
 
 export type RecordPayload = Readonly<Record<string, unknown>>;
 
