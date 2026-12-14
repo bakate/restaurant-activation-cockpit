@@ -1,0 +1,34 @@
+{
+  "name": "@workspace/simulation",
+  "version": "0.1.0",
+  "private": true,
+  "exports": {
+    "./simulate-days": {
+      "development": "./src/simulate-days.ts",
+      "default": "./dist/simulate-days.js"
+    },
+    "./deliver-day": {
+      "development": "./src/deliver-day.ts",
+      "default": "./dist/deliver-day.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "check": "biome check .",
+    "clean": "rm -rf dist coverage .turbo .cache",
+    "format": "biome format --write .",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@workspace/ingestion-contract": "workspace:*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "@workspace/biome-config": "workspace:*",
+    "@workspace/tsconfig": "workspace:*",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

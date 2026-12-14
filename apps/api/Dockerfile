@@ -12,6 +12,7 @@ FROM base AS dependencies
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/ingestion-contract/package.json packages/ingestion-contract/package.json
+COPY packages/simulation/package.json packages/simulation/package.json
 COPY tooling tooling
 
 RUN pnpm install \
@@ -25,6 +26,7 @@ FROM base AS builder
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/package.json
 COPY packages/ingestion-contract/package.json packages/ingestion-contract/package.json
+COPY packages/simulation/package.json packages/simulation/package.json
 COPY tooling tooling
 
 RUN pnpm install \
@@ -52,6 +54,8 @@ COPY --from=builder /app/apps/api/package.json ./apps/api/package.json
 COPY --from=builder /app/apps/api/drizzle ./apps/api/drizzle
 COPY --from=builder /app/packages/ingestion-contract/package.json ./packages/ingestion-contract/package.json
 COPY --from=builder /app/packages/ingestion-contract/dist ./packages/ingestion-contract/dist
+COPY --from=builder /app/packages/simulation/package.json ./packages/simulation/package.json
+COPY --from=builder /app/packages/simulation/dist ./packages/simulation/dist
 
 USER node
 

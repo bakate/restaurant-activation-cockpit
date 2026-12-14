@@ -83,6 +83,9 @@ importers:
       '@workspace/ingestion-contract':
         specifier: workspace:*
         version: link:../../packages/ingestion-contract
+      '@workspace/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)
@@ -159,6 +162,9 @@ importers:
       '@workspace/ingestion-contract':
         specifier: workspace:*
         version: link:../../packages/ingestion-contract
+      '@workspace/simulation':
+        specifier: workspace:*
+        version: link:../../packages/simulation
       zod:
         specifier: 'catalog:'
         version: 4.4.3
@@ -181,9 +187,6 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
-      vitest:
-        specifier: 'catalog:'
-        version: 4.1.10(@types/node@26.6.12)(@vitest/coverage-v8@4.1.10)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.1))
 
   packages/ingestion-contract:
     dependencies:
@@ -206,6 +209,31 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+
+  packages/simulation:
+    dependencies:
+      '@workspace/ingestion-contract':
+        specifier: workspace:*
+        version: link:../ingestion-contract
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.10
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      '@workspace/biome-config':
+        specifier: workspace:*
+        version: link:../../tooling/biome-config
+      '@workspace/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
+      vitest:
+        specifier: 'catalog:'
+        version: 4.1.10(@types/node@26.6.12)(@vitest/coverage-v8@4.1.10)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.1))
 
   tooling/biome-config:
     devDependencies:

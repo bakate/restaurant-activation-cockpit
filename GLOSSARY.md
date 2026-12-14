@@ -97,5 +97,13 @@ A cancellation or a no-show reported after a booking was made. It is a new recor
 One received import: its source, when it arrived and how many records it held. A replay is a new import batch whose records are all duplicates.
 _Avoid_: load, job
 
+**Nightly batch**:
+The run that simulates today in Paris each night and sends it to the API, as the sources would at the end of their day.
+_Avoid_: cron, sync
+
+**Backfill**:
+The ingestion of a range of past simulated days, each received as the nightly batch would have received it on that day. It fills the history the cockpit's thresholds are checked against.
+_Avoid_: seed, import (for the whole history)
+
 **Idempotency key**:
 The identifier a source gives each record. With the source, it identifies the record: the same key with the same payload is a duplicate and writes nothing; with another payload, the record is rejected and the stored one is kept.
