@@ -16,7 +16,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: the API ingests the CRM import, back-office events and bookings idempotently into the `raw` schema, locally for now. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. A nightly batch and a 12-month backfill are ready; their first production runs wait for Terraform. The walking skeleton runs on Render with a Neon database; the ingestion deploy waits for Terraform (see Deploy). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -59,8 +59,6 @@ psql "$DATABASE_URL" -c "TRUNCATE raw.import_records, raw.import_batches"
 ```
 
 ## Deploy
-
-> **Terraform is broken (since December 2026).** `terraform apply` has been failing for several days, so work runs locally until it is fixed. Pending once it works again: apply the new `packages/**` path in Render's build filter, deploy the ingestion module, and run one generator day against production (issue #2).
 
 Terraform provisions the Neon project and the Render web service, on free plans only. The state lives in HCP Terraform, in the `restaurant-activation-cockpit` workspace of the `teranga_pulse` organization, set to local execution mode.
 
