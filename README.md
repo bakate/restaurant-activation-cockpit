@@ -16,7 +16,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, and the threshold validation. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -60,8 +60,11 @@ psql "$DATABASE_URL" -c "TRUNCATE raw.import_records, raw.import_batches"
 
 ## Build the analytics schema
 
-The dbt project (`dbt/`) reads every record in `raw` and builds the `analytics` schema: staging views, intermediate tables, and three marts.
+The dbt project (`dbt/`) reads every record in `raw` and builds the `analytics` schema: staging views, intermediate tables, and four marts.
 
+Identity is resolved first, in `int_signature_matches` (ADR 0003): a CRM signature matches the back-office restaurant with its exact back-office ID, if it is the first signature naming it. Every other signature is quarantined with its reason (missing back-office ID, unknown back-office ID, re-signature, CRM duplicate) and counts in no metric. Quarantined records stay in `raw`, and every build matches the whole history again: a signature that arrived before its restaurant's first back-office event matches at the next build.
+
+- `quarantine_counts`: the quarantined records per source and reason, every reason listed even at zero.
 - `restaurant_activation`: each live restaurant, activated or not activated (ADR 0001), provisional until day 37, and whether it has churned.
 - `cohort_activation`: the activation rate of each monthly cohort going live, the north star. A churned restaurant stays in its cohort; the current cohort is provisional.
 - `threshold_validation`: the 6-month churn of activated and not-activated restaurants per cohort, the check ADR 0001 asks for.

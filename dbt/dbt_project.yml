@@ -5,6 +5,7 @@ profile: restaurant_activation
 
 model-paths: ["models"]
 macro-paths: ["macros"]
+seed-paths: ["seeds"]
 test-paths: ["tests"]
 
 clean-targets: ["target", "logs"]

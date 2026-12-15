@@ -4,17 +4,27 @@ models:
   - name: int_signature_matches
     description: >
       Every CRM signature with its identity verdict: matched to a back-office restaurant by its
-      exact ID, or unmatched. The only model that decides identity (ADR 0003).
+      exact ID, or quarantined with its reason. The only model that decides identity (ADR 0003).
     columns:
       - name: crm_account_id
         data_tests: [unique, not_null]
       - name: identity_verdict
-        description: matched, or unmatched for a signature that counts in no metric.
+        description: matched, or quarantined for a signature that counts in no metric.
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ["matched", "unmatched"]
+                values: ["matched", "quarantined"]
+      - name: quarantine_reason
+        description: Why a quarantined signature matches no restaurant; empty when matched.
+        data_tests:
+          - not_null:
+              config:
+                where: "identity_verdict = 'quarantined'"
+          - relationships:
+              arguments:
+                to: ref('quarantine_reasons')
+                field: quarantine_reason
       - name: back_office_restaurant_id
         description: A matched restaurant appears once.
         data_tests:
@@ -49,11 +59,13 @@ models:
                 values: ["seated", "cancelled", "no_show", "upcoming"]
 
 unit_tests:
-  - name: first_signature_naming_a_known_restaurant_matches
+  - name: each_unmatched_signature_is_quarantined_with_its_reason
     description: >
-      Given a restaurant signed twice, a signature without a back-office ID and one naming an ID
-      the back-office never sent, when signatures are matched, then only the first signature of
-      the known restaurant is matched.
+      Given a restaurant signed on 1 January and cancelled from 1 March, signed again on 5 January
+      under another account and again on 1 April, a signature without a back-office ID and one
+      naming an ID the back-office never sent, when signatures are matched, then only the first
+      signature of the known restaurant is matched: the second is a CRM duplicate, the third a
+      re-signature.
     model: int_signature_matches
     given:
       - input: ref('stg_back_office__events')
@@ -72,6 +84,11 @@ unit_tests:
               signed_on: 2026-01-05,
             }
           - {
+              crm_account_id: CRM-BACK,
+              back_office_restaurant_id: BO-1,
+              signed_on: 2026-04-01,
+            }
+          - {
               crm_account_id: CRM-NO-ID,
               back_office_restaurant_id: null,
               signed_on: 2026-01-01,
@@ -81,17 +98,120 @@ unit_tests:
               back_office_restaurant_id: BO-9,
               signed_on: 2026-01-01,
             }
+      - input: ref('stg_crm__contract_cancellations')
+        rows:
+          - { crm_account_id: CRM-FIRST, cancelled_on: 2026-03-01 }
     expect:
       rows:
-        - { crm_account_id: CRM-FIRST, identity_verdict: matched }
-        - { crm_account_id: CRM-AGAIN, identity_verdict: unmatched }
-        - { crm_account_id: CRM-NO-ID, identity_verdict: unmatched }
-        - { crm_account_id: CRM-UNKNOWN, identity_verdict: unmatched }
+        - {
+            crm_account_id: CRM-FIRST,
+            identity_verdict: matched,
+            quarantine_reason: null,
+          }
+        - {
+            crm_account_id: CRM-AGAIN,
+            identity_verdict: quarantined,
+            quarantine_reason: crm_duplicate,
+          }
+        - {
+            crm_account_id: CRM-BACK,
+            identity_verdict: quarantined,
+            quarantine_reason: re_signature,
+          }
+        - {
+            crm_account_id: CRM-NO-ID,
+            identity_verdict: quarantined,
+            quarantine_reason: missing_back_office_id,
+          }
+        - {
+            crm_account_id: CRM-UNKNOWN,
+            identity_verdict: quarantined,
+            quarantine_reason: unknown_back_office_id,
+          }
+
+  - name: crm_duplicate_until_the_first_contract_is_cancelled
+    description: >
+      Given a restaurant signed on 1 January, signed again on 1 March under another account, and
+      whose first contract is cancelled from that same day, when signatures are matched, then the
+      later signature is a CRM duplicate: the first contract was not cancelled before it.
+    model: int_signature_matches
+    given:
+      - input: ref('stg_back_office__events')
+        rows:
+          - { back_office_restaurant_id: BO-1, event_type: photos-uploaded }
+      - input: ref('stg_crm__contract_signatures')
+        rows:
+          - {
+              crm_account_id: CRM-FIRST,
+              back_office_restaurant_id: BO-1,
+              signed_on: 2026-01-01,
+            }
+          - {
+              crm_account_id: CRM-SAME-DAY,
+              back_office_restaurant_id: BO-1,
+              signed_on: 2026-03-01,
+            }
+      - input: ref('stg_crm__contract_cancellations')
+        rows:
+          - { crm_account_id: CRM-FIRST, cancelled_on: 2026-03-01 }
+    expect:
+      rows:
+        - { crm_account_id: CRM-FIRST, quarantine_reason: null }
+        - { crm_account_id: CRM-SAME-DAY, quarantine_reason: crm_duplicate }
+
+  - name: early_signature_is_quarantined_as_unknown
+    description: >
+      Given a signature naming a restaurant whose back-office events have not arrived yet, when
+      signatures are matched, then it is quarantined as an unknown back-office ID.
+    model: int_signature_matches
+    given:
+      - input: ref('stg_back_office__events')
+        rows:
+          - { back_office_restaurant_id: BO-OTHER, event_type: photos-uploaded }
+      - input: ref('stg_crm__contract_signatures')
+        rows: &early_signature
+          - {
+              crm_account_id: CRM-EARLY,
+              back_office_restaurant_id: BO-2,
+              signed_on: 2026-01-01,
+            }
+      - input: ref('stg_crm__contract_cancellations')
+        rows: &no_cancellation
+          - { crm_account_id: CRM-OTHER, cancelled_on: 2026-06-01 }
+    expect:
+      rows:
+        - {
+            crm_account_id: CRM-EARLY,
+            identity_verdict: quarantined,
+            quarantine_reason: unknown_back_office_id,
+          }
+
+  - name: early_signature_matches_on_the_next_build
+    description: >
+      The same signature at the next build, once its restaurant's first back-office event has
+      arrived: it matches, with no reprocessing step.
+    model: int_signature_matches
+    given:
+      - input: ref('stg_back_office__events')
+        rows:
+          - { back_office_restaurant_id: BO-OTHER, event_type: photos-uploaded }
+          - { back_office_restaurant_id: BO-2, event_type: photos-uploaded }
+      - input: ref('stg_crm__contract_signatures')
+        rows: *early_signature
+      - input: ref('stg_crm__contract_cancellations')
+        rows: *no_cancellation
+    expect:
+      rows:
+        - {
+            crm_account_id: CRM-EARLY,
+            identity_verdict: matched,
+            quarantine_reason: null,
+          }
 
   - name: restaurant_is_a_matched_signature_with_its_lifecycle
     description: >
       Given a matched signature whose restaurant went live twice and whose contract was
-      cancelled, and an unmatched one, when restaurants are built, then the restaurant appears
+      cancelled, and a quarantined one, when restaurants are built, then the restaurant appears
       once, live from its first went-live event, with its cancellation.
     model: int_restaurants
     given:
@@ -107,7 +227,7 @@ unit_tests:
               crm_account_id: CRM-AGAIN,
               back_office_restaurant_id: BO-1,
               signed_on: 2026-01-05,
-              identity_verdict: unmatched,
+              identity_verdict: quarantined,
             }
       - input: ref('stg_back_office__events')
         rows:

@@ -1,0 +1,17 @@
+version: 2
+
+seeds:
+  - name: quarantine_reasons
+    description: >
+      Every reason a record can be quarantined for, per source (ADR 0003): the one list of them.
+      int_signature_matches decides the reason of each signature, and a relationships test fails
+      the build when it gives one missing here; quarantine_counts lists every reason from it.
+    config:
+      column_types:
+        source: text
+        quarantine_reason: text
+    columns:
+      - name: source
+        data_tests: [not_null]
+      - name: quarantine_reason
+        data_tests: [unique, not_null]
