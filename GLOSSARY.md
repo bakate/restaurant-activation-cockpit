@@ -108,6 +108,10 @@ _Avoid_: load, job
 The run that simulates today in Paris each night and sends it to the API, as the sources would at the end of their day.
 _Avoid_: cron, sync
 
+**Sync**:
+One run of the in-house reverse ETL: it copies the marts into the cockpit schema the API reads, in one transaction, after a successful dbt build. The cockpit shows the date of the last successful sync.
+_Avoid_: export, refresh
+
 **Backfill**:
 The ingestion of a range of past simulated days, each received as the nightly batch would have received it on that day. It fills the history the cockpit's thresholds are checked against.
 _Avoid_: seed, import (for the whole history)

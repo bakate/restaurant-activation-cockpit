@@ -19,6 +19,7 @@
     "dev": "tsx watch --conditions=development src/main.ts",
     "format": "biome format --write .",
     "start": "node dist/main.js",
+    "sync-cockpit": "tsx --conditions=development src/modules/reverse-etl/presentation/cli/sync-cockpit.cli.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "vitest run --config vitest.e2e.config.ts",

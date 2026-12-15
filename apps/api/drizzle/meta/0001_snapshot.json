@@ -1,0 +1,451 @@
+{
+  "id": "88f04938-c45e-47fe-905b-f6abcf1e53e9",
+  "prevId": "ff0ea028-98ba-4460-bee4-46856a0a2ce2",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "cockpit.cohort_activations": {
+      "name": "cohort_activations",
+      "schema": "cockpit",
+      "columns": {
+        "cohort_month": {
+          "name": "cohort_month",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "live_restaurant_count": {
+          "name": "live_restaurant_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activated_count": {
+          "name": "activated_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activation_rate": {
+          "name": "activation_rate",
+          "type": "numeric(5, 4)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "churned_count": {
+          "name": "churned_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_provisional": {
+          "name": "is_provisional",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "raw.import_batches": {
+      "name": "import_batches",
+      "schema": "raw",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "record_count": {
+          "name": "record_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "import_batches_record_count_check": {
+          "name": "import_batches_record_count_check",
+          "value": "\"raw\".\"import_batches\".\"record_count\" > 0"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "raw.import_records": {
+      "name": "import_records",
+      "schema": "raw",
+      "columns": {
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "import_batch_id": {
+          "name": "import_batch_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload": {
+          "name": "payload",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "payload_hash": {
+          "name": "payload_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_at": {
+          "name": "received_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "import_records_import_batch_id_idx": {
+          "name": "import_records_import_batch_id_idx",
+          "columns": [
+            {
+              "expression": "import_batch_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "import_records_import_batch_id_import_batches_id_fk": {
+          "name": "import_records_import_batch_id_import_batches_id_fk",
+          "tableFrom": "import_records",
+          "tableTo": "import_batches",
+          "schemaTo": "raw",
+          "columnsFrom": ["import_batch_id"],
+          "columnsTo": ["id"],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "import_records_source_idempotency_key_pk": {
+          "name": "import_records_source_idempotency_key_pk",
+          "columns": ["source", "idempotency_key"]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "cockpit.quarantine_counts": {
+      "name": "quarantine_counts",
+      "schema": "cockpit",
+      "columns": {
+        "quarantine_reason": {
+          "name": "quarantine_reason",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "quarantined_record_count": {
+          "name": "quarantined_record_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "cockpit.restaurant_activations": {
+      "name": "restaurant_activations",
+      "schema": "cockpit",
+      "columns": {
+        "restaurant_id": {
+          "name": "restaurant_id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "crm_account_id": {
+          "name": "crm_account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_manager_id": {
+          "name": "account_manager_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "restaurant_name": {
+          "name": "restaurant_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "city": {
+          "name": "city",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "postal_code": {
+          "name": "postal_code",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "signed_on": {
+          "name": "signed_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "went_live_on": {
+          "name": "went_live_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cohort_month": {
+          "name": "cohort_month",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "days_since_live": {
+          "name": "days_since_live",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "seated_booking_count": {
+          "name": "seated_booking_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activation_state": {
+          "name": "activation_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "is_activation_provisional": {
+          "name": "is_activation_provisional",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "churned_on": {
+          "name": "churned_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_churned": {
+          "name": "is_churned",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "restaurant_activations_activation_state_check": {
+          "name": "restaurant_activations_activation_state_check",
+          "value": "\"cockpit\".\"restaurant_activations\".\"activation_state\" in ('activated', 'not_activated')"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "cockpit.syncs": {
+      "name": "syncs",
+      "schema": "cockpit",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "synced_at": {
+          "name": "synced_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "as_of_day": {
+          "name": "as_of_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "restaurant_count": {
+          "name": "restaurant_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "cohort_count": {
+          "name": "cohort_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "changed_row_count": {
+          "name": "changed_row_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "cockpit.threshold_validations": {
+      "name": "threshold_validations",
+      "schema": "cockpit",
+      "columns": {
+        "cohort_month": {
+          "name": "cohort_month",
+          "type": "date",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "activated_count": {
+          "name": "activated_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activated_churned_count": {
+          "name": "activated_churned_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activated_churn_rate": {
+          "name": "activated_churn_rate",
+          "type": "numeric(5, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "not_activated_count": {
+          "name": "not_activated_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "not_activated_churned_count": {
+          "name": "not_activated_churned_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "not_activated_churn_rate": {
+          "name": "not_activated_churn_rate",
+          "type": "numeric(5, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "churn_rate_gap": {
+          "name": "churn_rate_gap",
+          "type": "numeric(5, 4)",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "is_final": {
+          "name": "is_final",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    }
+  },
+  "enums": {},
+  "schemas": {
+    "cockpit": "cockpit",
+    "raw": "raw"
+  },
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "views": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

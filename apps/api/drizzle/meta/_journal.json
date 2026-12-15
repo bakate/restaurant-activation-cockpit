@@ -8,6 +8,13 @@
       "when": 1797180324723,
       "tag": "0000_raw_import_batches",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797378801634,
+      "tag": "0001_cockpit_schema",
+      "breakpoints": true
     }
   ]
 }

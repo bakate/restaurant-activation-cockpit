@@ -5,3 +5,11 @@ export {
   importRecordsTable,
   rawSchema,
 } from "#src/modules/ingestion/infrastructure/persistence/import-batch.table";
+export {
+  cockpitSchema,
+  cohortActivationsTable,
+  quarantineCountsTable,
+  restaurantActivationsTable,
+  syncsTable,
+  thresholdValidationsTable,
+} from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";

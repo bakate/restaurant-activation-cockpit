@@ -1,8 +1,10 @@
 name: Nightly batch
 
 # Simulates today in Paris and sends it to the production API, as the sources would at the end of
-# their day. Ingestion is idempotent: a rerun of the same day stores nothing new. A day missed for
-# longer is caught up with the backfill workflow, whose clock keeps late statuses on time.
+# their day, rebuilds the analytics schema, then syncs its marts to the cockpit schema. Each step
+# is idempotent: a rerun of the same day stores nothing new and changes nothing in the cockpit. A
+# day missed for longer is caught up with the backfill workflow, whose clock keeps late statuses
+# on time.
 
 permissions:
   contents: read
@@ -125,9 +127,40 @@ jobs:
       - name: Build and test the analytics schema
         run: uv run dbt build
 
+  # Copies the marts into the cockpit schema the API reads, in one transaction. It runs only after
+  # a successful dbt build: a failed model or test leaves the cockpit on the last successful sync.
+  sync-cockpit:
+    needs: build-analytics
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7 # v7 supports SHA-256 repositories, like this one
+
+      # Before setup-node: Node 25 and later no longer ship Corepack. The version comes from packageManager.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+
+      - name: Install the API's dependencies
+        run: pnpm install --frozen-lockfile --filter "api..."
+
+      - name: Sync the marts to the cockpit schema
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: pnpm --filter api sync-cockpit
+
   # On top of GitHub's email: one open issue gathers the failures until someone closes it.
   report-failure:
-    needs: [simulate-day, build-analytics]
+    needs: [simulate-day, build-analytics, sync-cockpit]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -144,7 +177,7 @@ jobs:
           title="Nightly batch failed"
           body="The nightly batch failed${DAY:+ for $DAY}: $RUN_URL
 
-          Rerun the workflow once the cause is fixed: ingestion is idempotent, and dbt rebuilds the analytics schema from scratch. A day missed for more than a day is caught up with the backfill workflow."
+          The cockpit keeps serving the last successful sync. Rerun the workflow once the cause is fixed: ingestion is idempotent, dbt rebuilds the analytics schema from scratch, and the sync changes nothing on a rerun. A day missed for more than a day is caught up with the backfill workflow."
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\")) | first | .number // empty")
 
