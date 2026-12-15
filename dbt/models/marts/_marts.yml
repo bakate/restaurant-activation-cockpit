@@ -54,6 +54,20 @@ models:
       - name: is_final
         description: True once every activation of the cohort is final and its 6 months have passed.
 
+  - name: quarantine_counts
+    description: >
+      The records in quarantine per source and reason, every reason listed even at zero: what
+      counts in no metric, and why (ADR 0003). Counted over every record received so far.
+    columns:
+      - name: source
+        data_tests: [not_null]
+      - name: quarantine_reason
+        data_tests:
+          - unique
+          - not_null
+      - name: quarantined_record_count
+        data_tests: [not_null]
+
 unit_tests:
   - name: ten_seated_bookings_within_30_days_of_going_live_activate
     description: >
@@ -440,4 +454,58 @@ unit_tests:
             not_activated_churn_rate: null,
             churn_rate_gap: null,
             is_final: false,
+          }
+
+  - name: quarantined_signatures_are_counted_per_source_and_reason
+    description: >
+      Given a matched signature, two without a back-office ID and one CRM duplicate, when
+      quarantine is counted, then every reason has its row, at zero when none is quarantined for
+      it, and the matched signature is not counted.
+    model: quarantine_counts
+    given:
+      - input: ref('quarantine_reasons')
+        rows:
+          - { source: crm, quarantine_reason: missing_back_office_id }
+          - { source: crm, quarantine_reason: unknown_back_office_id }
+          - { source: crm, quarantine_reason: re_signature }
+          - { source: crm, quarantine_reason: crm_duplicate }
+      - input: ref('int_signature_matches')
+        rows:
+          - { crm_account_id: CRM-1, identity_verdict: matched }
+          - {
+              crm_account_id: CRM-2,
+              identity_verdict: quarantined,
+              quarantine_reason: missing_back_office_id,
+            }
+          - {
+              crm_account_id: CRM-3,
+              identity_verdict: quarantined,
+              quarantine_reason: missing_back_office_id,
+            }
+          - {
+              crm_account_id: CRM-4,
+              identity_verdict: quarantined,
+              quarantine_reason: crm_duplicate,
+            }
+    expect:
+      rows:
+        - {
+            source: crm,
+            quarantine_reason: missing_back_office_id,
+            quarantined_record_count: 2,
+          }
+        - {
+            source: crm,
+            quarantine_reason: unknown_back_office_id,
+            quarantined_record_count: 0,
+          }
+        - {
+            source: crm,
+            quarantine_reason: re_signature,
+            quarantined_record_count: 0,
+          }
+        - {
+            source: crm,
+            quarantine_reason: crm_duplicate,
+            quarantined_record_count: 1,
           }

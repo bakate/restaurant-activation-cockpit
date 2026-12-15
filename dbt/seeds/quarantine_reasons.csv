@@ -1,0 +1,5 @@
+source,quarantine_reason
+crm,missing_back_office_id
+crm,unknown_back_office_id
+crm,re_signature
+crm,crm_duplicate
