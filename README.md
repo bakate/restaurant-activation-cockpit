@@ -16,7 +16,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, and the threshold validation. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -57,6 +57,25 @@ A rejected record fails either run. The generator never sends an invalid record,
 ```bash
 psql "$DATABASE_URL" -c "TRUNCATE raw.import_records, raw.import_batches"
 ```
+
+## Build the analytics schema
+
+The dbt project (`dbt/`) reads every record in `raw` and builds the `analytics` schema: staging views, intermediate tables, and three marts.
+
+- `restaurant_activation`: each live restaurant, activated or not activated (ADR 0001), provisional until day 37, and whether it has churned.
+- `cohort_activation`: the activation rate of each monthly cohort going live, the north star. A churned restaurant stays in its cohort; the current cohort is provisional.
+- `threshold_validation`: the 6-month churn of activated and not-activated restaurants per cohort, the check ADR 0001 asks for.
+
+The thresholds are the `vars` of `dbt/dbt_project.yml`, the settings file: changing one changes the marts at the next build, without a code change. `as_of_day` sets the day the marts describe (default: today in Paris).
+
+```bash
+cd dbt
+uv sync                                               # dbt Core and its PostgreSQL adapter, from uv.lock
+uv run dbt build                                      # models, then unit and data tests; reads PGHOST, PGDATABASE… (default: the docker compose database)
+uv run dbt build --vars '{as_of_day: "2026-12-14"}'   # the marts as they were on that day
+```
+
+The nightly batch runs `dbt build` against production after sending the day; a failed model or test fails the batch. CI runs it on an empty `raw` schema: the unit tests bring their own fixtures.
 
 ## Deploy
 

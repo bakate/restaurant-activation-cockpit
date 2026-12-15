@@ -1,0 +1,80 @@
+version: 2
+
+models:
+  - name: stg_crm__contract_signatures
+    description: The contracts signed in the CRM, one row per CRM account.
+    columns:
+      - name: crm_account_id
+        data_tests: [unique, not_null]
+      - name: back_office_restaurant_id
+        description: Missing when the CRM lacks it; such a signature matches no restaurant.
+      - name: signed_on
+        data_tests: [not_null]
+
+  - name: stg_crm__contract_cancellations
+    description: The contracts cancelled in the CRM, from the day the cancellation takes effect.
+    columns:
+      - name: crm_account_id
+        data_tests: [unique, not_null]
+      - name: cancelled_on
+        data_tests: [not_null]
+
+  - name: stg_back_office__events
+    description: The back-office events, one row per event.
+    columns:
+      - name: event_id
+        data_tests: [unique, not_null]
+      - name: event_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values:
+                  [
+                    "photos-uploaded",
+                    "menu-published",
+                    "slots-opened",
+                    "went-live",
+                  ]
+      - name: occurred_on
+        description: The day the event occurred, in Paris.
+
+  - name: stg_bookings__bookings_made
+    description: The bookings made by diners, one row per booking.
+    columns:
+      - name: booking_id
+        data_tests: [unique, not_null]
+      - name: booked_for
+        data_tests: [not_null]
+
+  - name: stg_bookings__status_changes
+    description: The cancellations and no-shows reported after a booking was made.
+    columns:
+      - name: booking_id
+        data_tests: [not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["cancelled", "no-show"]
+      - name: reported_on
+        description: The day the status was reported, in Paris.
+
+unit_tests:
+  - name: back_office_event_day_is_the_day_in_paris
+    description: >
+      Given a restaurant going live at 23:30 UTC on 1 March, when the events are staged, then it
+      went live on 2 March, the day in Paris.
+    model: stg_back_office__events
+    given:
+      - input: source('raw', 'import_records')
+        rows:
+          - source: back-office
+            payload: '{"eventId": "EV-1", "backOfficeRestaurantId": "BO-1", "type": "went-live", "occurredAt": "2026-03-01T23:30:00Z"}'
+    expect:
+      rows:
+        - {
+            event_id: EV-1,
+            back_office_restaurant_id: BO-1,
+            event_type: went-live,
+            occurred_on: 2026-03-02,
+          }

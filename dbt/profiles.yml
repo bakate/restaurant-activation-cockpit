@@ -1,0 +1,15 @@
+# The connection comes from the standard libpq variables, so psql and dbt read the same ones. The
+# defaults are the database of docker-compose.yml; CI and the nightly batch set the variables.
+restaurant_activation:
+  target: default
+  outputs:
+    default:
+      type: postgres
+      host: "{{ env_var('PGHOST', 'localhost') }}"
+      port: "{{ env_var('PGPORT', '5432') | as_number }}"
+      user: "{{ env_var('PGUSER', 'app') }}"
+      password: "{{ env_var('PGPASSWORD', 'app') }}"
+      dbname: "{{ env_var('PGDATABASE', 'app') }}"
+      sslmode: "{{ env_var('PGSSLMODE', 'prefer') }}"
+      schema: analytics
+      threads: 4
