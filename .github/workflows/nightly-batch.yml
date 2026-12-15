@@ -72,9 +72,62 @@ jobs:
           DAY: ${{ steps.day.outputs.day }}
         run: pnpm --filter generator simulate-day --seed "$SIMULATION_SEED" --day "$DAY" --api-url "$API_URL/api"
 
+  # Rebuilds the analytics schema from every raw record received so far: the whole activation
+  # window is recomputed, so a no-show reported today changes yesterday's result. A failed dbt
+  # test fails the batch.
+  build-analytics:
+    needs: simulate-day
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7 # v7 supports SHA-256 repositories, like this one
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: dbt/uv.lock
+
+      - name: Install dbt
+        run: uv sync --locked
+
+      # dbt's profile reads the libpq variables, not a URL. The password is masked before it
+      # reaches the environment of the next steps.
+      - name: Point dbt at the production database
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python3 - <<'EOF'
+          import os
+          from urllib.parse import parse_qs, unquote, urlsplit
+
+          url = urlsplit(os.environ["DATABASE_URL"])
+          password = unquote(url.password or "")
+          print(f"::add-mask::{password}")
+          sslmode = parse_qs(url.query).get("sslmode", ["require"])[0]
+
+          with open(os.environ["GITHUB_ENV"], "a") as github_env:
+              github_env.write(
+                  f"PGHOST={url.hostname}\n"
+                  f"PGPORT={url.port or 5432}\n"
+                  f"PGUSER={unquote(url.username or '')}\n"
+                  f"PGPASSWORD={password}\n"
+                  f"PGDATABASE={url.path.lstrip('/')}\n"
+                  f"PGSSLMODE={sslmode}\n"
+              )
+          EOF
+
+      - name: Build and test the analytics schema
+        run: uv run dbt build
+
   # On top of GitHub's email: one open issue gathers the failures until someone closes it.
   report-failure:
-    needs: simulate-day
+    needs: [simulate-day, build-analytics]
     if: failure()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -91,7 +144,7 @@ jobs:
           title="Nightly batch failed"
           body="The nightly batch failed${DAY:+ for $DAY}: $RUN_URL
 
-          Rerun the workflow once the cause is fixed: ingestion is idempotent. A day missed for more than a day is caught up with the backfill workflow."
+          Rerun the workflow once the cause is fixed: ingestion is idempotent, and dbt rebuilds the analytics schema from scratch. A day missed for more than a day is caught up with the backfill workflow."
           number=$(gh issue list --state open --search "\"$title\" in:title" --json number,title \
             --jq "map(select(.title == \"$title\")) | first | .number // empty")
 

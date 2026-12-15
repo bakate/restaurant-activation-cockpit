@@ -1,0 +1,443 @@
+version: 2
+
+models:
+  - name: restaurant_activation
+    description: >
+      The activation state of each live restaurant on the as-of day (ADR 0001), recomputed over
+      the whole window at every build. Churned restaurants keep their row.
+    columns:
+      - name: restaurant_id
+        data_tests: [unique, not_null]
+      - name: cohort_month
+        description: The first day of the month the restaurant went live.
+        data_tests: [not_null]
+      - name: seated_booking_count
+        description: Seated bookings booked for the activation window, day 0 being the day it went live.
+      - name: activation_state
+        description: >
+          activated at the threshold of seated bookings within the window, not_activated
+          otherwise. Both stay provisional until is_activation_provisional is false.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["activated", "not_activated"]
+      - name: is_activation_provisional
+        description: True until no status in the window can change any more (day 37).
+        data_tests: [not_null]
+      - name: churned_on
+        description: The day its contract cancellation took effect, if it has by the as-of day.
+      - name: is_churned
+        data_tests: [not_null]
+
+  - name: cohort_activation
+    description: >
+      The activation rate at day 37 of each monthly cohort going live, the north star metric.
+      Churned restaurants stay in their cohort.
+    columns:
+      - name: cohort_month
+        data_tests: [unique, not_null]
+      - name: activation_rate
+        description: Activated restaurants over live restaurants of the cohort.
+      - name: is_provisional
+        description: True while one restaurant of the cohort has a provisional activation.
+
+  - name: threshold_validation
+    description: >
+      Per cohort, the churn within 6 months of the signature of activated and not-activated
+      restaurants, side by side: the check of ADR 0001's thresholds.
+    columns:
+      - name: cohort_month
+        data_tests: [unique, not_null]
+      - name: churn_rate_gap
+        description: Not-activated churn rate minus activated churn rate.
+      - name: is_final
+        description: True once every activation of the cohort is final and its 6 months have passed.
+
+unit_tests:
+  - name: ten_seated_bookings_within_30_days_of_going_live_activate
+    description: >
+      Given a restaurant signed on 1 January and live on 20 January with 10 seated bookings on
+      days 26 to 29 after going live, and one with 9 seated bookings in its window and one on day
+      30, when activation is computed, then the first is activated and the second is not: the
+      window starts when the restaurant goes live, not when it signs. A blocked restaurant and one
+      going live after the as-of day are not live.
+    model: restaurant_activation
+    overrides:
+      vars: { as_of_day: "2026-03-31" }
+    given: &window_restaurants
+      - input: ref('int_restaurants')
+        rows:
+          - {
+              restaurant_id: BO-TEN,
+              signed_on: 2026-01-01,
+              went_live_on: 2026-01-20,
+              cancelled_on: 2026-04-20,
+            }
+          - {
+              restaurant_id: BO-NINE,
+              signed_on: 2026-01-01,
+              went_live_on: 2026-01-20,
+              cancelled_on: 2026-03-01,
+            }
+          - {
+              restaurant_id: BO-BLOCKED,
+              signed_on: 2026-01-01,
+              went_live_on: null,
+            }
+          - {
+              restaurant_id: BO-LATER,
+              signed_on: 2026-03-20,
+              went_live_on: 2026-04-02,
+            }
+      - input: ref('int_bookings')
+        rows:
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-15, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-15, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-16, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-16, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-16, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-17, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-17, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-18, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-18, status: seated }
+          - { restaurant_id: BO-TEN, booked_for: 2026-02-18, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-20, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-21, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-22, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-23, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-24, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-25, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-26, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-27, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-02-18, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-02-19, status: seated }
+          - { restaurant_id: BO-NINE, booked_for: 2026-01-28, status: no_show }
+          - {
+              restaurant_id: BO-NINE,
+              booked_for: 2026-01-29,
+              status: cancelled,
+            }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-TEN,
+            cohort_month: 2026-01-01,
+            days_since_live: 70,
+            seated_booking_count: 10,
+            activation_state: activated,
+            is_activation_provisional: false,
+            churned_on: null,
+            is_churned: false,
+          }
+        - {
+            restaurant_id: BO-NINE,
+            cohort_month: 2026-01-01,
+            days_since_live: 70,
+            seated_booking_count: 9,
+            activation_state: not_activated,
+            is_activation_provisional: false,
+            churned_on: 2026-03-01,
+            is_churned: true,
+          }
+
+  - name: seated_booking_threshold_is_a_setting
+    description: >
+      Given the same restaurants, when the threshold of seated bookings is set to 9 instead of 10,
+      then both are activated, without a code change.
+    model: restaurant_activation
+    overrides:
+      vars: { as_of_day: "2026-03-31", activation_seated_booking_threshold: 9 }
+    given: *window_restaurants
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-TEN,
+            seated_booking_count: 10,
+            activation_state: activated,
+          }
+        - {
+            restaurant_id: BO-NINE,
+            seated_booking_count: 9,
+            activation_state: activated,
+          }
+
+  - name: activation_window_is_a_setting
+    description: >
+      Given the same restaurants, when the activation window is set to 31 days instead of 30, then
+      the booking on day 30 counts and both are activated, without a code change.
+    model: restaurant_activation
+    overrides:
+      vars: { as_of_day: "2026-03-31", activation_window_days: 31 }
+    given: *window_restaurants
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-TEN,
+            seated_booking_count: 10,
+            activation_state: activated,
+          }
+        - {
+            restaurant_id: BO-NINE,
+            seated_booking_count: 10,
+            activation_state: activated,
+          }
+
+  - name: activation_is_provisional_until_day_37
+    description: >
+      Given a restaurant at day 35 with 10 seated bookings in its window, and one at day 37, when
+      activation is computed, then the first is activated provisionally and the second for good.
+    model: restaurant_activation
+    overrides:
+      vars: { as_of_day: "2026-04-05" }
+    given:
+      - input: ref('int_restaurants')
+        rows:
+          - {
+              restaurant_id: BO-DAY-35,
+              signed_on: 2026-02-20,
+              went_live_on: 2026-03-01,
+            }
+          - {
+              restaurant_id: BO-DAY-37,
+              signed_on: 2026-02-20,
+              went_live_on: 2026-02-27,
+            }
+      - input: ref('int_bookings')
+        rows:
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-01, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-02, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-03, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-04, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-05, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-06, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-07, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-08, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-09, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-28, status: seated }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-DAY-35,
+            days_since_live: 35,
+            seated_booking_count: 10,
+            activation_state: activated,
+            is_activation_provisional: true,
+          }
+        - {
+            restaurant_id: BO-DAY-37,
+            days_since_live: 37,
+            seated_booking_count: 0,
+            activation_state: not_activated,
+            is_activation_provisional: false,
+          }
+
+  - name: late_no_show_before_day_37_undoes_an_activation
+    description: >
+      Given the restaurant activated at day 35, when the next build sees a no-show reported late
+      for its booking of day 27, then it is not activated any more, still provisionally.
+    model: restaurant_activation
+    overrides:
+      vars: { as_of_day: "2026-04-05" }
+    given:
+      - input: ref('int_restaurants')
+        rows:
+          - {
+              restaurant_id: BO-DAY-35,
+              signed_on: 2026-02-20,
+              went_live_on: 2026-03-01,
+            }
+      - input: ref('int_bookings')
+        rows:
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-01, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-02, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-03, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-04, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-05, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-06, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-07, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-08, status: seated }
+          - { restaurant_id: BO-DAY-35, booked_for: 2026-03-09, status: seated }
+          - {
+              restaurant_id: BO-DAY-35,
+              booked_for: 2026-03-28,
+              status: no_show,
+            }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-DAY-35,
+            seated_booking_count: 9,
+            activation_state: not_activated,
+            is_activation_provisional: true,
+          }
+
+  - name: churned_restaurant_stays_in_its_cohort
+    description: >
+      Given a January cohort of three restaurants, two of them churned, and restaurants still in
+      their window in February and March, when cohorts are computed, then the January rate counts
+      the churned restaurants, and the February and March cohorts are provisional.
+    model: cohort_activation
+    given:
+      - input: ref('restaurant_activation')
+        rows:
+          - {
+              cohort_month: 2026-01-01,
+              activation_state: activated,
+              is_churned: false,
+              is_activation_provisional: false,
+              as_of_day: 2026-03-10,
+            }
+          - {
+              cohort_month: 2026-01-01,
+              activation_state: activated,
+              is_churned: true,
+              is_activation_provisional: false,
+              as_of_day: 2026-03-10,
+            }
+          - {
+              cohort_month: 2026-01-01,
+              activation_state: not_activated,
+              is_churned: true,
+              is_activation_provisional: false,
+              as_of_day: 2026-03-10,
+            }
+          - {
+              cohort_month: 2026-02-01,
+              activation_state: activated,
+              is_churned: false,
+              is_activation_provisional: false,
+              as_of_day: 2026-03-10,
+            }
+          - {
+              cohort_month: 2026-02-01,
+              activation_state: not_activated,
+              is_churned: false,
+              is_activation_provisional: true,
+              as_of_day: 2026-03-10,
+            }
+          - {
+              cohort_month: 2026-03-01,
+              activation_state: not_activated,
+              is_churned: false,
+              is_activation_provisional: true,
+              as_of_day: 2026-03-10,
+            }
+    expect:
+      rows:
+        - {
+            cohort_month: 2026-01-01,
+            live_restaurant_count: 3,
+            activated_count: 2,
+            activation_rate: "0.6667",
+            churned_count: 2,
+            is_provisional: false,
+          }
+        - {
+            cohort_month: 2026-02-01,
+            live_restaurant_count: 2,
+            activated_count: 1,
+            activation_rate: "0.5000",
+            churned_count: 0,
+            is_provisional: true,
+          }
+        - {
+            cohort_month: 2026-03-01,
+            live_restaurant_count: 1,
+            activated_count: 0,
+            activation_rate: "0.0000",
+            churned_count: 0,
+            is_provisional: true,
+          }
+
+  - name: threshold_validation_compares_the_churn_of_both_groups
+    description: >
+      Given a January cohort of 4 activated restaurants, one churned within 6 months of its
+      signature and one after, and 2 not-activated restaurants, one churned within 6 months, when
+      the threshold is validated, then the cohort shows a churn of 25% against 50%, final. A
+      November cohort whose 6 months have not passed is not final, and has no rate for an empty
+      group.
+    model: threshold_validation
+    given:
+      - input: ref('restaurant_activation')
+        rows:
+          - {
+              cohort_month: 2026-01-01,
+              signed_on: 2026-01-05,
+              activation_state: activated,
+              churned_on: 2026-04-05,
+              is_activation_provisional: false,
+              as_of_day: 2026-12-01,
+            }
+          - {
+              cohort_month: 2026-01-01,
+              signed_on: 2026-01-05,
+              activation_state: activated,
+              churned_on: 2026-08-05,
+              is_activation_provisional: false,
+              as_of_day: 2026-12-01,
+            }
+          - {
+              cohort_month: 2026-01-01,
+              signed_on: 2026-01-05,
+              activation_state: activated,
+              churned_on: null,
+              is_activation_provisional: false,
+              as_of_day: 2026-12-01,
+            }
+          - {
+              cohort_month: 2026-01-01,
+              signed_on: 2026-01-05,
+              activation_state: activated,
+              churned_on: null,
+              is_activation_provisional: false,
+              as_of_day: 2026-12-01,
+            }
+          - {
+              cohort_month: 2026-01-01,
+              signed_on: 2026-01-05,
+              activation_state: not_activated,
+              churned_on: 2026-05-05,
+              is_activation_provisional: false,
+              as_of_day: 2026-12-01,
+            }
+          - {
+              cohort_month: 2026-01-01,
+              signed_on: 2026-01-05,
+              activation_state: not_activated,
+              churned_on: null,
+              is_activation_provisional: false,
+              as_of_day: 2026-12-01,
+            }
+          - {
+              cohort_month: 2026-11-01,
+              signed_on: 2026-10-25,
+              activation_state: activated,
+              churned_on: null,
+              is_activation_provisional: true,
+              as_of_day: 2026-12-01,
+            }
+    expect:
+      rows:
+        - {
+            cohort_month: 2026-01-01,
+            activated_count: 4,
+            activated_churned_count: 1,
+            activated_churn_rate: "0.2500",
+            not_activated_count: 2,
+            not_activated_churned_count: 1,
+            not_activated_churn_rate: "0.5000",
+            churn_rate_gap: "0.2500",
+            is_final: true,
+          }
+        - {
+            cohort_month: 2026-11-01,
+            activated_count: 1,
+            activated_churned_count: 0,
+            activated_churn_rate: "0.0000",
+            not_activated_count: 0,
+            not_activated_churned_count: 0,
+            not_activated_churn_rate: null,
+            churn_rate_gap: null,
+            is_final: false,
+          }

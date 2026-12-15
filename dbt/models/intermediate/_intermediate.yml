@@ -1,0 +1,202 @@
+version: 2
+
+models:
+  - name: int_signature_matches
+    description: >
+      Every CRM signature with its identity verdict: matched to a back-office restaurant by its
+      exact ID, or unmatched. The only model that decides identity (ADR 0003).
+    columns:
+      - name: crm_account_id
+        data_tests: [unique, not_null]
+      - name: identity_verdict
+        description: matched, or unmatched for a signature that counts in no metric.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["matched", "unmatched"]
+      - name: back_office_restaurant_id
+        description: A matched restaurant appears once.
+        data_tests:
+          - unique:
+              config:
+                where: "identity_verdict = 'matched'"
+
+  - name: int_restaurants
+    description: >
+      One row per restaurant: a matched CRM signature, with its going-live day and its contract
+      cancellation.
+    columns:
+      - name: restaurant_id
+        description: The back-office restaurant ID, which identifies the restaurant.
+        data_tests: [unique, not_null]
+      - name: crm_account_id
+        data_tests: [unique, not_null]
+      - name: went_live_on
+        description: The day of its first went-live event, in Paris. Empty while it is not live.
+      - name: cancelled_on
+        description: The day its contract cancellation takes effect, if it has one.
+
+  - name: int_bookings
+    description: Each booking made by the as-of day, with its status on that day.
+    columns:
+      - name: booking_id
+        data_tests: [unique, not_null]
+      - name: status
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ["seated", "cancelled", "no_show", "upcoming"]
+
+unit_tests:
+  - name: first_signature_naming_a_known_restaurant_matches
+    description: >
+      Given a restaurant signed twice, a signature without a back-office ID and one naming an ID
+      the back-office never sent, when signatures are matched, then only the first signature of
+      the known restaurant is matched.
+    model: int_signature_matches
+    given:
+      - input: ref('stg_back_office__events')
+        rows:
+          - { back_office_restaurant_id: BO-1, event_type: photos-uploaded }
+      - input: ref('stg_crm__contract_signatures')
+        rows:
+          - {
+              crm_account_id: CRM-FIRST,
+              back_office_restaurant_id: BO-1,
+              signed_on: 2026-01-01,
+            }
+          - {
+              crm_account_id: CRM-AGAIN,
+              back_office_restaurant_id: BO-1,
+              signed_on: 2026-01-05,
+            }
+          - {
+              crm_account_id: CRM-NO-ID,
+              back_office_restaurant_id: null,
+              signed_on: 2026-01-01,
+            }
+          - {
+              crm_account_id: CRM-UNKNOWN,
+              back_office_restaurant_id: BO-9,
+              signed_on: 2026-01-01,
+            }
+    expect:
+      rows:
+        - { crm_account_id: CRM-FIRST, identity_verdict: matched }
+        - { crm_account_id: CRM-AGAIN, identity_verdict: unmatched }
+        - { crm_account_id: CRM-NO-ID, identity_verdict: unmatched }
+        - { crm_account_id: CRM-UNKNOWN, identity_verdict: unmatched }
+
+  - name: restaurant_is_a_matched_signature_with_its_lifecycle
+    description: >
+      Given a matched signature whose restaurant went live twice and whose contract was
+      cancelled, and an unmatched one, when restaurants are built, then the restaurant appears
+      once, live from its first went-live event, with its cancellation.
+    model: int_restaurants
+    given:
+      - input: ref('int_signature_matches')
+        rows:
+          - {
+              crm_account_id: CRM-FIRST,
+              back_office_restaurant_id: BO-1,
+              signed_on: 2026-01-01,
+              identity_verdict: matched,
+            }
+          - {
+              crm_account_id: CRM-AGAIN,
+              back_office_restaurant_id: BO-1,
+              signed_on: 2026-01-05,
+              identity_verdict: unmatched,
+            }
+      - input: ref('stg_back_office__events')
+        rows:
+          - {
+              back_office_restaurant_id: BO-1,
+              event_type: photos-uploaded,
+              occurred_on: 2026-01-03,
+            }
+          - {
+              back_office_restaurant_id: BO-1,
+              event_type: went-live,
+              occurred_on: 2026-01-10,
+            }
+          - {
+              back_office_restaurant_id: BO-1,
+              event_type: went-live,
+              occurred_on: 2026-02-01,
+            }
+      - input: ref('stg_crm__contract_cancellations')
+        rows:
+          - { crm_account_id: CRM-FIRST, cancelled_on: 2026-04-01 }
+          - { crm_account_id: CRM-AGAIN, cancelled_on: 2026-05-01 }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-1,
+            crm_account_id: CRM-FIRST,
+            signed_on: 2026-01-01,
+            went_live_on: 2026-01-10,
+            cancelled_on: 2026-04-01,
+          }
+
+  - name: late_no_show_turns_a_seated_booking_into_a_no_show
+    description: >
+      Given a booking for 3 March reported as a no-show on 8 March, when the as-of day is 5 March,
+      then it is seated; when the as-of day is 8 March, then it is a no-show.
+    model: int_bookings
+    overrides:
+      vars: { as_of_day: "2026-03-05" }
+    given: &late_no_show
+      - input: ref('stg_bookings__bookings_made')
+        rows:
+          - {
+              booking_id: BK-LATE,
+              back_office_restaurant_id: BO-1,
+              booked_for: 2026-03-03,
+              made_at: "2026-03-01 12:00:00+01",
+            }
+          - {
+              booking_id: BK-CANCELLED,
+              back_office_restaurant_id: BO-1,
+              booked_for: 2026-03-04,
+              made_at: "2026-03-01 12:00:00+01",
+            }
+          - {
+              booking_id: BK-UPCOMING,
+              back_office_restaurant_id: BO-1,
+              booked_for: 2026-03-09,
+              made_at: "2026-03-02 12:00:00+01",
+            }
+          - {
+              booking_id: BK-NOT-MADE-YET,
+              back_office_restaurant_id: BO-1,
+              booked_for: 2026-03-10,
+              made_at: "2026-03-07 12:00:00+01",
+            }
+      - input: ref('stg_bookings__status_changes')
+        rows:
+          - { booking_id: BK-LATE, status: no-show, reported_on: 2026-03-08 }
+          - {
+              booking_id: BK-CANCELLED,
+              status: cancelled,
+              reported_on: 2026-03-02,
+            }
+    expect:
+      rows:
+        - { booking_id: BK-LATE, status: seated }
+        - { booking_id: BK-CANCELLED, status: cancelled }
+        - { booking_id: BK-UPCOMING, status: upcoming }
+
+  - name: late_no_show_is_counted_once_reported
+    description: The same bookings, seen on 8 March, once the no-show is reported.
+    model: int_bookings
+    overrides:
+      vars: { as_of_day: "2026-03-08" }
+    given: *late_no_show
+    expect:
+      rows:
+        - { booking_id: BK-LATE, status: no_show }
+        - { booking_id: BK-CANCELLED, status: cancelled }
+        - { booking_id: BK-UPCOMING, status: upcoming }
+        - { booking_id: BK-NOT-MADE-YET, status: upcoming }

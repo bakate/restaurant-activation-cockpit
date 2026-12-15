@@ -39,6 +39,13 @@ _Avoid_: successful, onboarded, "took off"
 **Activation window**:
 The first 30 days after a restaurant goes live.
 
+**Provisional activation**:
+A restaurant's state, activated or not, before day 37 of its window: a no-show reported up to 7 days late can still change it. From day 37 it is final.
+
+**Cohort**:
+The restaurants that went live in the same calendar month. A churned restaurant stays in its cohort. A cohort is provisional while one of its restaurants has a provisional activation.
+_Avoid_: batch, vintage
+
 **Commitment**:
 The first 3 months of a contract, after which the restaurant can cancel each month.
 

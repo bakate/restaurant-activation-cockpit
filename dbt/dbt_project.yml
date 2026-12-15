@@ -1,0 +1,49 @@
+name: restaurant_activation
+version: "0.1.0"
+config-version: 2
+profile: restaurant_activation
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+clean-targets: ["target", "logs"]
+
+flags:
+  send_anonymous_usage_stats: false
+
+# Fresh statistics on what ingestion landed since the last build: right after a backfill, before
+# autovacuum has analyzed it, a stale row count once turned a 0.1 s join into 90 s.
+on-run-start:
+  - "analyze raw.import_records"
+
+# Every model lands in the analytics schema (the target's), never in raw: the reverse ETL reads
+# the marts from there.
+models:
+  restaurant_activation:
+    staging:
+      +materialized: view
+    # Tables, not views: the marts join them on keys parsed out of jsonb, and a view gives the
+    # planner no statistics to join with.
+    intermediate:
+      +materialized: table
+    marts:
+      +materialized: table
+
+# The settings of the activation definition (ADR 0001). Changing one changes every mart at the
+# next build, without a code change; it goes through a reviewed pull request like any other.
+vars:
+  # A restaurant is activated at this many seated bookings...
+  activation_seated_booking_threshold: 10
+  # ...within this many days of going live: day 0 is the day it goes live.
+  activation_window_days: 30
+  # A booking status can still change this many days after the booked date. Ingestion rejects a
+  # later one with its own copy of this number, bookingStatusChangeWindowDays in
+  # apps/api/src/modules/ingestion/domain/booking-status-change.ts: change both together. An
+  # activation stays provisional until the window plus this delay (day 37).
+  booking_status_change_window_days: 7
+  # The churn the threshold validation compares: a cancellation within this many months of the
+  # signature.
+  churn_window_months: 6
+  # The day the marts describe, in Paris. Empty: today. Tests and replays of the history set it.
+  as_of_day:

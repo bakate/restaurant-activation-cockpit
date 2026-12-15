@@ -53,8 +53,12 @@ yarn-error.log*
 **/target/
 **/dbt_packages/
 **/logs/
+**/.user.yml
 
 # terraform
 terraform/**/.terraform/
 terraform/**/*.tfstate
 terraform/**/*.tfstate.backup
+
+# Python
+**/.venv/
