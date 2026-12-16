@@ -162,6 +162,26 @@ export const createEnglish = (format: Format): Messages => {
       recordError: "The follow-up was not recorded",
       notInPortfolio: "This restaurant is not in your portfolio.",
     },
+    drafts: {
+      open: "Draft an email",
+      title: (restaurantName) => `Email to ${restaurantName}`,
+      writing: "Writing the draft",
+      intro:
+        "A draft the AI wrote from computed facts. Review it and edit it: you send it.",
+      subjectLabel: "Subject",
+      bodyLabel: "Message",
+      notStored:
+        "Nothing is stored or sent: closing this window discards your edits.",
+      copy: "Copy",
+      copied: "Copied",
+      openInMailClient: "Open in my mail client",
+      writeAgain: "Write again",
+      close: "Close",
+      loadError: "The draft could not be written",
+      unavailable:
+        "No draft is available right now. Try again, or write the email yourself.",
+      notInCallList: "This restaurant is not on your call list.",
+    },
     portfolio: {
       loading: "Loading the portfolio",
       loadError: "The portfolio could not be loaded",

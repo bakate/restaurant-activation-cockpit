@@ -229,6 +229,26 @@ export const createFrench = (format: Format) => {
       recordError: "La relance n'a pas été enregistrée",
       notInPortfolio: "Ce restaurant n'est pas dans votre portefeuille.",
     },
+    drafts: {
+      open: "Rédiger un e-mail",
+      title: (restaurantName: string) => `E-mail à ${restaurantName}`,
+      writing: "Rédaction du brouillon",
+      intro:
+        "Un brouillon écrit par l'IA à partir des faits calculés. Relisez-le et modifiez-le : c'est vous qui l'envoyez.",
+      subjectLabel: "Objet",
+      bodyLabel: "Message",
+      notStored:
+        "Rien n'est enregistré ni envoyé : fermer cette fenêtre efface vos modifications.",
+      copy: "Copier",
+      copied: "Copié",
+      openInMailClient: "Ouvrir dans ma messagerie",
+      writeAgain: "Rédiger à nouveau",
+      close: "Fermer",
+      loadError: "Le brouillon n'a pas pu être rédigé",
+      unavailable:
+        "Aucun brouillon n'est disponible pour le moment. Réessayez, ou écrivez l'e-mail vous-même.",
+      notInCallList: "Ce restaurant n'est pas dans votre liste d'appels.",
+    },
     portfolio: {
       loading: "Chargement du portefeuille",
       loadError: "Le portefeuille n'a pas pu être chargé",

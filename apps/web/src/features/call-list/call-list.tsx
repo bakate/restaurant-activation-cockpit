@@ -33,6 +33,7 @@ import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
 import { executeGraphQL } from "../../shared/graphql-client";
 import { useI18n } from "../../shared/i18n/i18n";
 import { ProvisionalBadge } from "../activation/activation-state-badge";
+import { EmailDraft } from "../drafts/email-draft";
 import { PastFollowUps } from "../follow-ups/past-follow-ups";
 import { RecordFollowUp } from "../follow-ups/record-follow-up";
 import type { Persona } from "../personas/persona";
@@ -289,11 +290,14 @@ const CallListCard = ({
       <Divider />
       <Group justify="space-between" align="flex-start" wrap="nowrap">
         <PastFollowUps followUps={entry.followUps} />
-        <RecordFollowUp
-          persona={persona}
-          restaurant={entry.restaurant}
-          onRecorded={onFollowUpRecorded}
-        />
+        <Group gap="xs" wrap="nowrap">
+          <EmailDraft persona={persona} restaurant={entry.restaurant} />
+          <RecordFollowUp
+            persona={persona}
+            restaurant={entry.restaurant}
+            onRecorded={onFollowUpRecorded}
+          />
+        </Group>
       </Group>
     </Stack>
   </Card>

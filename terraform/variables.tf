@@ -27,3 +27,10 @@ variable "render_region" {
   type        = string
   default     = "frankfurt"
 }
+
+variable "mistral_api_key" {
+  description = "Mistral API key the drafts are written with (free Experiment plan). Empty: the API drafts with its deterministic writer."
+  type        = string
+  default     = ""
+  sensitive   = true
+}

@@ -141,6 +141,32 @@ type DataFreshness {
   syncedAt: String!
 }
 
+"""The draft, or why there is none."""
+union DraftEmailResult = DraftUnavailable | EmailDraft | RestaurantNotInCallList
+
+"""The restaurant's language, which the draft is written in."""
+enum DraftLanguage {
+  FR
+}
+
+"""
+No draft could be written now, or the one written broke a rule of drafts: try again, or write it yourself.
+"""
+type DraftUnavailable {
+  restaurantId: ID!
+}
+
+"""
+An email the AI wrote from computed facts only. Not stored, never sent: the account manager edits and sends it.
+"""
+type EmailDraft {
+  """Plain text, paragraphs separated by blank lines."""
+  body: String!
+  language: DraftLanguage!
+  restaurantId: ID!
+  subject: String!
+}
+
 """An account manager's contact with a restaurant."""
 type FollowUp {
   accountManagerId: ID!
@@ -373,6 +399,11 @@ type Query {
   dataFreshness: DataFreshness
 
   """
+  A draft email to a restaurant of the account manager's call list, written from computed facts only.
+  """
+  emailDraft(restaurantId: ID!): DraftEmailResult!
+
+  """
   The overdue restaurants of an account manager of a team the persona manages, in call order.
   """
   overdueRestaurants(accountManagerId: ID!): OverdueRestaurantsResult!
@@ -443,6 +474,13 @@ type Restaurant {
 
   """The day it went live, day 0 of its window."""
   wentLiveOn: String!
+}
+
+"""
+The restaurant is not on the account manager's call list: no draft was written.
+"""
+type RestaurantNotInCallList {
+  restaurantId: ID!
 }
 
 """
