@@ -11,6 +11,10 @@ export const createEnglish = (format: Format): Messages => {
     weekendSlot: { one: "weekend slot", other: "weekend slots" },
     lateNoShow: { one: "late no-show", other: "late no-shows" },
     dayLeft: { one: "day left", other: "days left" },
+    overdueRestaurant: {
+      one: "overdue restaurant",
+      other: "overdue restaurants",
+    },
   };
 
   const typeLabels = { CALL: "Call", EMAIL: "Email" };
@@ -61,7 +65,12 @@ export const createEnglish = (format: Format): Messages => {
       staleTitle: "The data is more than 36 hours old",
       staleBody: "A restaurant may already have fixed what its reasons say.",
     },
-    tabs: { callList: "Call list", portfolio: "Portfolio" },
+    tabs: {
+      callList: "Call list",
+      portfolio: "Portfolio",
+      team: "Team",
+      cohorts: "Cohorts",
+    },
     activation: {
       states: { ACTIVATED: "Activated", NOT_ACTIVATED: "Not activated" },
       churned: "Churned",
@@ -171,6 +180,69 @@ export const createEnglish = (format: Format): Messages => {
         seatedBookings: "Seated bookings",
         activation: "Activation",
       },
+    },
+    teamView: {
+      loading: "Loading the team",
+      loadError: "The team could not be loaded",
+      intro:
+        "Each account manager's at-risk restaurants, those of their call list: followed up in the last 7 days, or overdue.",
+      teamTitle: (teamLeadName) => `${teamLeadName}'s team`,
+      stats: {
+        atRisk: "At risk",
+        followedUp: "Followed up",
+        overdue: "Overdue",
+      },
+      noAtRisk: "No restaurant at risk.",
+      followedUpRate: (rate) =>
+        `${format.percent(rate)} followed up within 7 days`,
+      showOverdue: (count) =>
+        `Show ${format.count(count, nouns.overdueRestaurant)}`,
+      openOverdue: (accountManagerName, count) =>
+        `Show ${format.count(count, nouns.overdueRestaurant)} of ${accountManagerName}`,
+    },
+    overdueRestaurants: {
+      title: (accountManagerName) =>
+        `${accountManagerName}'s overdue follow-ups`,
+      close: "Close",
+      loading: "Loading the overdue restaurants",
+      loadError: "The overdue restaurants could not be loaded",
+      notInTeam: "This account manager is not in a team you manage.",
+      emptyTitle: "No follow-up overdue",
+      emptyBody:
+        "Every at-risk restaurant of this account manager was followed up in the last 7 days.",
+      columns: {
+        restaurant: "Restaurant",
+        score: "Score",
+        daysLeft: "Commitment ends",
+        lastFollowUp: "Last follow-up",
+      },
+      neverFollowedUp: "Never followed up",
+    },
+    cohorts: {
+      loading: "Loading the cohorts",
+      loadError: "The cohorts could not be loaded",
+      intro:
+        "The activation rate at day 37 of each monthly cohort, over all the teams, and the 6-month churn of activated and not-activated restaurants: the check of the activation threshold.",
+      emptyTitle: "No cohort",
+      emptyBody: "No restaurant is live yet.",
+      columns: {
+        cohort: "Cohort",
+        live: "Live",
+        activationRate: "Activation rate at day 37",
+        activatedChurn: "6-month churn: activated",
+        notActivatedChurn: "6-month churn: not activated",
+        gap: "Gap",
+        validation: "Threshold validation",
+      },
+      provisionalHint:
+        "Provisional: a restaurant of the cohort has not reached day 37, the rate can still change",
+      noRate: "–",
+      churnRate: (rate, churnedCount, count) =>
+        `${format.percent(rate)} (${format.number(churnedCount)}/${format.number(count)})`,
+      gap: (gap) => `${gap > 0 ? "+" : ""}${format.number(gap * 100)} pts`,
+      validation: { final: "Final", inProgress: "In progress" },
+      validationHint:
+        "Final once every activation is and the 6 months of each restaurant have passed",
     },
   };
 };

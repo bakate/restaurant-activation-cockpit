@@ -19,6 +19,10 @@ _French_: Team lead
 The manager of the team leads. Sees both teams, like a team lead sees one.
 _French_: Head of sales
 
+**Team**:
+A team lead and the account managers they manage. Each account manager is in one team; the demo has two teams of six.
+_French_: Équipe
+
 **Persona**:
 A fictional person of Tablée a demo visitor picks instead of signing in. The API enforces the persona's role on every request (ADR 0005).
 _French_: Persona

@@ -27,6 +27,7 @@ const candidate = ({
   readonly id: string;
   readonly daysLeftInCommitment?: number;
 }): CallListCandidate => ({
+  accountManagerId: "account-manager-01",
   restaurant: {
     id,
     name: `Chez ${id}`,

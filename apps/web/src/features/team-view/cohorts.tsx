@@ -1,0 +1,180 @@
+import { useQuery } from "@tanstack/react-query";
+import {
+  Badge,
+  Group,
+  Skeleton,
+  Stack,
+  Table,
+  Text,
+  Tooltip,
+} from "@workspace/ui/core";
+import { IconCalendarOff, IconHourglass } from "@workspace/ui/icons";
+
+import { graphql } from "../../generated/graphql";
+import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
+import { executeGraphQL } from "../../shared/graphql-client";
+import { useI18n } from "../../shared/i18n/i18n";
+import type { Persona } from "../personas/persona";
+
+const cohortsDocument = graphql(`
+  query Cohorts {
+    cohorts {
+      cohortMonth
+      liveRestaurantCount
+      activationRate
+      isProvisional
+      thresholdValidation {
+        activatedCount
+        activatedChurnedCount
+        activatedChurnRate
+        notActivatedCount
+        notActivatedChurnedCount
+        notActivatedChurnRate
+        churnRateGap
+        isFinal
+      }
+    }
+  }
+`);
+
+export const useCohorts = (persona: Persona) =>
+  useQuery({
+    queryKey: ["cohorts", persona.id],
+    queryFn: () =>
+      executeGraphQL({ document: cohortsDocument, personaId: persona.id }),
+  });
+
+// The north star of each monthly cohort and, beside it, the check of the activation threshold:
+// do not-activated restaurants churn more within 6 months than activated ones? dbt computes both.
+export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
+  const { t, format } = useI18n();
+  const cohorts = useCohorts(persona);
+
+  if (cohorts.isPending) {
+    return (
+      <Stack gap="sm" aria-busy aria-label={t.cohorts.loading}>
+        {[1, 2, 3, 4, 5, 6].map((placeholder) => (
+          <Skeleton key={placeholder} height={28} />
+        ))}
+      </Stack>
+    );
+  }
+  if (cohorts.isError) {
+    return (
+      <LoadFailure
+        title={t.cohorts.loadError}
+        error={cohorts.error}
+        onRetry={() => void cohorts.refetch()}
+      />
+    );
+  }
+  if (cohorts.data.cohorts.length === 0) {
+    return (
+      <EmptyMessage
+        icon={IconCalendarOff}
+        title={t.cohorts.emptyTitle}
+        description={t.cohorts.emptyBody}
+      />
+    );
+  }
+
+  const churnRateOf = (
+    rate: number | null | undefined,
+    churnedCount: number,
+    count: number,
+  ): string =>
+    rate === null || rate === undefined
+      ? t.cohorts.noRate
+      : t.cohorts.churnRate(rate, churnedCount, count);
+
+  return (
+    <Stack gap="md">
+      <Text size="sm" c="dimmed">
+        {t.cohorts.intro}
+      </Text>
+      <Table.ScrollContainer minWidth={760}>
+        <Table verticalSpacing="sm" highlightOnHover>
+          <Table.Thead>
+            <Table.Tr>
+              <Table.Th>{t.cohorts.columns.cohort}</Table.Th>
+              <Table.Th ta="right">{t.cohorts.columns.live}</Table.Th>
+              <Table.Th>{t.cohorts.columns.activationRate}</Table.Th>
+              <Table.Th ta="right">{t.cohorts.columns.activatedChurn}</Table.Th>
+              <Table.Th ta="right">
+                {t.cohorts.columns.notActivatedChurn}
+              </Table.Th>
+              <Table.Th ta="right">{t.cohorts.columns.gap}</Table.Th>
+              <Table.Th>{t.cohorts.columns.validation}</Table.Th>
+            </Table.Tr>
+          </Table.Thead>
+          <Table.Tbody>
+            {cohorts.data.cohorts.map(
+              ({
+                cohortMonth,
+                liveRestaurantCount,
+                activationRate,
+                isProvisional,
+                thresholdValidation: validation,
+              }) => (
+                <Table.Tr key={cohortMonth}>
+                  <Table.Td fw={500}>{format.month(cohortMonth)}</Table.Td>
+                  <Table.Td ta="right">{liveRestaurantCount}</Table.Td>
+                  <Table.Td>
+                    <Group gap={6} wrap="nowrap">
+                      <Text fw={600}>{format.percent(activationRate)}</Text>
+                      {isProvisional ? (
+                        <Tooltip label={t.cohorts.provisionalHint} withArrow>
+                          <Badge
+                            color="muted"
+                            variant="outline"
+                            leftSection={
+                              <IconHourglass size={14} aria-hidden />
+                            }
+                          >
+                            {t.activation.provisional}
+                          </Badge>
+                        </Tooltip>
+                      ) : null}
+                    </Group>
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {churnRateOf(
+                      validation.activatedChurnRate,
+                      validation.activatedChurnedCount,
+                      validation.activatedCount,
+                    )}
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {churnRateOf(
+                      validation.notActivatedChurnRate,
+                      validation.notActivatedChurnedCount,
+                      validation.notActivatedCount,
+                    )}
+                  </Table.Td>
+                  <Table.Td ta="right">
+                    {validation.churnRateGap === null ||
+                    validation.churnRateGap === undefined
+                      ? t.cohorts.noRate
+                      : t.cohorts.gap(validation.churnRateGap)}
+                  </Table.Td>
+                  <Table.Td>
+                    <Tooltip label={t.cohorts.validationHint} withArrow>
+                      <Badge
+                        color={validation.isFinal ? "success" : "muted"}
+                        variant="light"
+                      >
+                        {validation.isFinal
+                          ? t.cohorts.validation.final
+                          : t.cohorts.validation.inProgress}
+                      </Badge>
+                    </Tooltip>
+                  </Table.Td>
+                </Table.Tr>
+              ),
+            )}
+          </Table.Tbody>
+        </Table>
+      </Table.ScrollContainer>
+    </Stack>
+  );
+};

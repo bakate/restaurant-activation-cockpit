@@ -18,7 +18,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Then the sync copies these marts into the `cockpit` schema the API reads.
 
-Milestone S3 has started: an account manager picks their persona on the demo login and sees their call list, ordered by activation score then days left in the commitment, each restaurant with its reasons, the action that fixes each one and the comparison with similar restaurants, and the date of the data, with a banner past 36 hours. They record a follow-up (call or email, reached or not, a short note) and see each restaurant's past follow-ups, colleagues' included; the list opens on the restaurants with no follow-up in the last 7 days, each with an overdue badge. The cockpit (`apps/web`, React) reads the GraphQL API (ADR 0002). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S3 has started: an account manager picks their persona on the demo login and sees their call list, ordered by activation score then days left in the commitment, each restaurant with its reasons, the action that fixes each one and the comparison with similar restaurants, and the date of the data, with a banner past 36 hours. They record a follow-up (call or email, reached or not, a short note) and see each restaurant's past follow-ups, colleagues' included; the list opens on the restaurants with no follow-up in the last 7 days, each with an overdue badge. A team lead sees each account manager of their team, and the head of sales both teams: their at-risk restaurants, those followed up within 7 days and those overdue, with the same definition as the call list's badge, and opens an account manager's overdue restaurants. Beside it, the activation rate at day 37 of each monthly cohort, the current one marked provisional, and the threshold validation of each cohort: the 6-month churn of activated and not-activated restaurants, over all the teams. The cockpit (`apps/web`, React) reads the GraphQL API (ADR 0002). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -110,7 +110,7 @@ pnpm --filter web dev                # http://localhost:5173: pick a persona
 pnpm --filter web codegen            # after changing a query or the schema
 ```
 
-There is no sign-in: a visitor picks a persona, and the cockpit sends its id in the `x-demo-persona` header (ADR 0005). The API enforces the persona's role on every query and mutation: only an account manager reads a call list, and only their own; only they record a follow-up, and only on a restaurant of their portfolio. Introspection is off in production, and a query deeper than 6 levels or costing more than 100 fields is rejected before it runs.
+There is no sign-in: a visitor picks a persona, and the cockpit sends its id in the `x-demo-persona` header (ADR 0005). The API enforces the persona's role on every query and mutation: only an account manager reads a call list, and only their own; only they record a follow-up, and only on a restaurant of their portfolio; only a team lead and the head of sales read the team view, and only for the teams they manage. Introspection is off in production, and a query deeper than 6 levels or costing more than 100 fields is rejected before it runs.
 
 ```bash
 curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-demo-persona: account-manager-01' \
@@ -125,6 +125,15 @@ curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-dem
 ```
 
 A restaurant outside the account manager's portfolio answers `RestaurantNotInPortfolio`, and nothing is recorded.
+
+The team view reads the same follow-ups:
+
+```bash
+curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-demo-persona: team-lead-01' \
+  -d '{"query":"{ teams { teamLead { name } accountManagers { accountManager { id name } atRiskRestaurantCount followedUpWithin7DaysCount overdueRestaurantCount } } cohorts { cohortMonth activationRate isProvisional thresholdValidation { churnRateGap isFinal } } }"}'
+```
+
+`overdueRestaurants(accountManagerId: ...)` opens one account manager's overdue restaurants, in call order; an account manager outside the persona's teams answers `AccountManagerNotInTeam`.
 
 ## Deploy
 

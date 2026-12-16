@@ -21,6 +21,9 @@ type Documents = {
     "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n": typeof types.CurrentPersonaDocument,
     "\n  query Personas {\n    personas {\n      id\n      name\n      role\n    }\n  }\n": typeof types.PersonasDocument,
     "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n": typeof types.PortfolioDocument,
+    "\n  query Cohorts {\n    cohorts {\n      cohortMonth\n      liveRestaurantCount\n      activationRate\n      isProvisional\n      thresholdValidation {\n        activatedCount\n        activatedChurnedCount\n        activatedChurnRate\n        notActivatedCount\n        notActivatedChurnedCount\n        notActivatedChurnRate\n        churnRateGap\n        isFinal\n      }\n    }\n  }\n": typeof types.CohortsDocument,
+    "\n  query OverdueRestaurants($accountManagerId: ID!) {\n    overdueRestaurants(accountManagerId: $accountManagerId) {\n      __typename\n      ... on OverdueRestaurants {\n        restaurants {\n          activationScore\n          daysLeftInCommitment\n          restaurant {\n            id\n            name\n            city\n          }\n          followUps {\n            id\n            type\n            outcome\n            followedUpAt\n            accountManagerName\n          }\n        }\n      }\n    }\n  }\n": typeof types.OverdueRestaurantsDocument,
+    "\n  query Teams {\n    teams {\n      teamLead {\n        id\n        name\n      }\n      accountManagers {\n        accountManager {\n          id\n          name\n        }\n        atRiskRestaurantCount\n        followedUpWithin7DaysCount\n        overdueRestaurantCount\n      }\n    }\n  }\n": typeof types.TeamsDocument,
 };
 const documents: Documents = {
     "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        __typename\n        code\n        weight\n        explanation\n        action\n        ... on BookingPaceBelowTrajectoryReason {\n          seatedBookingCount\n          expectedSeatedBookingCount\n          daysIntoWindow\n          activationSeatedBookingThreshold\n          activationWindowDays\n        }\n        ... on ProvisionalActivationLostReason {\n          seatedBookingCount\n          lateNoShowCount\n          activationSeatedBookingThreshold\n        }\n      }\n      isFollowUpOverdue\n      followUps {\n        id\n        type\n        outcome\n        note\n        followedUpAt\n        accountManagerName\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n": types.CallListDocument,
@@ -29,6 +32,9 @@ const documents: Documents = {
     "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n": types.CurrentPersonaDocument,
     "\n  query Personas {\n    personas {\n      id\n      name\n      role\n    }\n  }\n": types.PersonasDocument,
     "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n": types.PortfolioDocument,
+    "\n  query Cohorts {\n    cohorts {\n      cohortMonth\n      liveRestaurantCount\n      activationRate\n      isProvisional\n      thresholdValidation {\n        activatedCount\n        activatedChurnedCount\n        activatedChurnRate\n        notActivatedCount\n        notActivatedChurnedCount\n        notActivatedChurnRate\n        churnRateGap\n        isFinal\n      }\n    }\n  }\n": types.CohortsDocument,
+    "\n  query OverdueRestaurants($accountManagerId: ID!) {\n    overdueRestaurants(accountManagerId: $accountManagerId) {\n      __typename\n      ... on OverdueRestaurants {\n        restaurants {\n          activationScore\n          daysLeftInCommitment\n          restaurant {\n            id\n            name\n            city\n          }\n          followUps {\n            id\n            type\n            outcome\n            followedUpAt\n            accountManagerName\n          }\n        }\n      }\n    }\n  }\n": types.OverdueRestaurantsDocument,
+    "\n  query Teams {\n    teams {\n      teamLead {\n        id\n        name\n      }\n      accountManagers {\n        accountManager {\n          id\n          name\n        }\n        atRiskRestaurantCount\n        followedUpWithin7DaysCount\n        overdueRestaurantCount\n      }\n    }\n  }\n": types.TeamsDocument,
 };
 
 /**
@@ -55,6 +61,18 @@ export function graphql(source: "\n  query Personas {\n    personas {\n      id\
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n"): typeof import('./graphql').PortfolioDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Cohorts {\n    cohorts {\n      cohortMonth\n      liveRestaurantCount\n      activationRate\n      isProvisional\n      thresholdValidation {\n        activatedCount\n        activatedChurnedCount\n        activatedChurnRate\n        notActivatedCount\n        notActivatedChurnedCount\n        notActivatedChurnRate\n        churnRateGap\n        isFinal\n      }\n    }\n  }\n"): typeof import('./graphql').CohortsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query OverdueRestaurants($accountManagerId: ID!) {\n    overdueRestaurants(accountManagerId: $accountManagerId) {\n      __typename\n      ... on OverdueRestaurants {\n        restaurants {\n          activationScore\n          daysLeftInCommitment\n          restaurant {\n            id\n            name\n            city\n          }\n          followUps {\n            id\n            type\n            outcome\n            followedUpAt\n            accountManagerName\n          }\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').OverdueRestaurantsDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Teams {\n    teams {\n      teamLead {\n        id\n        name\n      }\n      accountManagers {\n        accountManager {\n          id\n          name\n        }\n        atRiskRestaurantCount\n        followedUpWithin7DaysCount\n        overdueRestaurantCount\n      }\n    }\n  }\n"): typeof import('./graphql').TeamsDocument;
 
 
 export function graphql(source: string) {

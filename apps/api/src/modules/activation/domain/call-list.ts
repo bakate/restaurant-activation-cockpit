@@ -9,6 +9,8 @@ import {
 
 // A call list candidate of the last sync: at risk, not churned, still in its commitment.
 export type CallListCandidate = {
+  // Whose call list it is in: one read serves several call lists, as the team view needs.
+  readonly accountManagerId: string;
   readonly restaurant: Restaurant;
   readonly commitmentEndsOn: string;
   readonly daysLeftInCommitment: number;

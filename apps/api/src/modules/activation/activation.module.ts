@@ -14,16 +14,21 @@ import {
   type FollowUpRepository,
 } from "./application/ports/follow-up-repository.port";
 import { GetCallListUseCase } from "./application/use-cases/get-call-list.use-case";
+import { GetCohortsUseCase } from "./application/use-cases/get-cohorts.use-case";
 import { GetDataFreshnessUseCase } from "./application/use-cases/get-data-freshness.use-case";
+import { GetOverdueRestaurantsUseCase } from "./application/use-cases/get-overdue-restaurants.use-case";
 import { GetPortfolioUseCase } from "./application/use-cases/get-portfolio.use-case";
+import { GetTeamFollowUpsUseCase } from "./application/use-cases/get-team-follow-ups.use-case";
 import { RecordFollowUpUseCase } from "./application/use-cases/record-follow-up.use-case";
 import { DrizzleActivationReadModel } from "./infrastructure/persistence/drizzle-activation-read-model";
 import { DrizzleFollowUpRepository } from "./infrastructure/persistence/drizzle-follow-up.repository";
 import { CallListResolver } from "./presentation/graphql/call-list.resolver";
 import { FollowUpResolver } from "./presentation/graphql/follow-up.resolver";
+import { TeamViewResolver } from "./presentation/graphql/team-view.resolver";
 
 // The activation read model dbt builds and the reverse ETL syncs, served to the cockpit, and the
-// follow-ups the cockpit records, which join it when the call list is read (ADR 0004).
+// follow-ups the cockpit records, which join it when the call list is read (ADR 0004), and the
+// team view built from both.
 @Module({
   providers: [
     {
@@ -78,8 +83,27 @@ import { FollowUpResolver } from "./presentation/graphql/follow-up.resolver";
       useFactory: (activationReadModel: ActivationReadModel, clock: Clock) =>
         new GetDataFreshnessUseCase({ activationReadModel, clock }),
     },
+    {
+      provide: GetTeamFollowUpsUseCase,
+      inject: [GetCallListUseCase],
+      useFactory: (getCallList: GetCallListUseCase) =>
+        new GetTeamFollowUpsUseCase({ getCallList }),
+    },
+    {
+      provide: GetOverdueRestaurantsUseCase,
+      inject: [GetCallListUseCase],
+      useFactory: (getCallList: GetCallListUseCase) =>
+        new GetOverdueRestaurantsUseCase({ getCallList }),
+    },
+    {
+      provide: GetCohortsUseCase,
+      inject: [ACTIVATION_READ_MODEL],
+      useFactory: (activationReadModel: ActivationReadModel) =>
+        new GetCohortsUseCase({ activationReadModel }),
+    },
     CallListResolver,
     FollowUpResolver,
+    TeamViewResolver,
   ],
 })
 export class ActivationModule {}

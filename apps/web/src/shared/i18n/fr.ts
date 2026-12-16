@@ -30,6 +30,10 @@ export const createFrench = (format: Format) => {
       other: "no-shows signalés en retard",
     },
     dayLeft: { one: "jour restant", other: "jours restants" },
+    overdueRestaurant: {
+      one: "restaurant en retard",
+      other: "restaurants en retard",
+    },
   } satisfies Record<string, Noun>;
 
   const typeLabels = {
@@ -99,7 +103,12 @@ export const createFrench = (format: Format) => {
       staleBody:
         "Un restaurant a peut-être déjà corrigé ce que disent ses raisons.",
     },
-    tabs: { callList: "Liste d'appels", portfolio: "Portefeuille" },
+    tabs: {
+      callList: "Liste d'appels",
+      portfolio: "Portefeuille",
+      team: "Équipe",
+      cohorts: "Cohortes",
+    },
     activation: {
       states: {
         ACTIVATED: "Activé",
@@ -236,6 +245,72 @@ export const createFrench = (format: Format) => {
         seatedBookings: "Réservations honorées",
         activation: "Activation",
       },
+    },
+    teamView: {
+      loading: "Chargement de l'équipe",
+      loadError: "L'équipe n'a pas pu être chargée",
+      intro:
+        "Les restaurants à risque de chaque account manager, ceux de sa liste d'appels : relancés ces 7 derniers jours, ou en retard.",
+      teamTitle: (teamLeadName: string) => `Équipe de ${teamLeadName}`,
+      stats: {
+        atRisk: "À risque",
+        followedUp: "Relancés",
+        overdue: "En retard",
+      },
+      noAtRisk: "Aucun restaurant à risque.",
+      followedUpRate: (rate: number) =>
+        `${format.percent(rate)} relancés sous 7 jours`,
+      showOverdue: (count: number) =>
+        `Voir ${format.count(count, nouns.overdueRestaurant)}`,
+      // Its visible text, then whose: a screen reader hears what a sighted visitor reads.
+      openOverdue: (accountManagerName: string, count: number) =>
+        `Voir ${format.count(count, nouns.overdueRestaurant)} de ${accountManagerName}`,
+    },
+    overdueRestaurants: {
+      title: (accountManagerName: string) =>
+        `Relances en retard de ${accountManagerName}`,
+      close: "Fermer",
+      loading: "Chargement des restaurants en retard",
+      loadError: "Les restaurants en retard n'ont pas pu être chargés",
+      notInTeam:
+        "Cet account manager n'est pas dans une équipe que vous managez.",
+      emptyTitle: "Aucune relance en retard",
+      emptyBody:
+        "Chaque restaurant à risque de cet account manager a été relancé ces 7 derniers jours.",
+      columns: {
+        restaurant: "Restaurant",
+        score: "Score",
+        daysLeft: "Fin de l'engagement",
+        lastFollowUp: "Dernière relance",
+      },
+      neverFollowedUp: "Jamais relancé",
+    },
+    cohorts: {
+      loading: "Chargement des cohortes",
+      loadError: "Les cohortes n'ont pas pu être chargées",
+      intro:
+        "Le taux d'activation à J37 de chaque cohorte mensuelle, toutes équipes confondues, et la résiliation à 6 mois des restaurants activés et non activés : la vérification du seuil d'activation.",
+      emptyTitle: "Aucune cohorte",
+      emptyBody: "Aucun restaurant n'est encore en ligne.",
+      columns: {
+        cohort: "Cohorte",
+        live: "En ligne",
+        activationRate: "Taux d'activation à J37",
+        activatedChurn: "Résiliés à 6 mois : activés",
+        notActivatedChurn: "Résiliés à 6 mois : non activés",
+        gap: "Écart",
+        validation: "Vérification du seuil",
+      },
+      provisionalHint:
+        "Provisoire : un restaurant de la cohorte n'a pas atteint le jour 37, le taux peut encore changer",
+      noRate: "–",
+      churnRate: (rate: number, churnedCount: number, count: number) =>
+        `${format.percent(rate)} (${format.number(churnedCount)}/${format.number(count)})`,
+      gap: (gap: number) =>
+        `${gap > 0 ? "+" : ""}${format.number(gap * 100)} pts`,
+      validation: { final: "Définitive", inProgress: "En cours" },
+      validationHint:
+        "Définitive quand chaque activation l'est et que les 6 mois de chaque restaurant sont passés",
     },
   };
 };

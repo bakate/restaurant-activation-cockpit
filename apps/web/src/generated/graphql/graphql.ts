@@ -80,6 +80,26 @@ export type PortfolioQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type PortfolioQuery = { portfolio: Array<{ id: string, name: string, city: string, wentLiveOn: string, seatedBookingCount: number, activationState: ActivationState, isActivationProvisional: boolean, isChurned: boolean }> };
 
+export type CohortsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type CohortsQuery = { cohorts: Array<{ cohortMonth: string, liveRestaurantCount: number, activationRate: number, isProvisional: boolean, thresholdValidation: { activatedCount: number, activatedChurnedCount: number, activatedChurnRate: number | null, notActivatedCount: number, notActivatedChurnedCount: number, notActivatedChurnRate: number | null, churnRateGap: number | null, isFinal: boolean } }> };
+
+export type OverdueRestaurantsQueryVariables = Exact<{
+  accountManagerId: string | number;
+}>;
+
+
+export type OverdueRestaurantsQuery = { overdueRestaurants:
+    | { __typename: 'AccountManagerNotInTeam' }
+    | { __typename: 'OverdueRestaurants', restaurants: Array<{ activationScore: number, daysLeftInCommitment: number, restaurant: { id: string, name: string, city: string }, followUps: Array<{ id: string, type: FollowUpType, outcome: FollowUpOutcome, followedUpAt: string, accountManagerName: string }> }> }
+   };
+
+export type TeamsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type TeamsQuery = { teams: Array<{ teamLead: { id: string, name: string }, accountManagers: Array<{ atRiskRestaurantCount: number, followedUpWithin7DaysCount: number, overdueRestaurantCount: number, accountManager: { id: string, name: string } }> }> };
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -206,3 +226,67 @@ export const PortfolioDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<PortfolioQuery, PortfolioQueryVariables>;
+export const CohortsDocument = new TypedDocumentString(`
+    query Cohorts {
+  cohorts {
+    cohortMonth
+    liveRestaurantCount
+    activationRate
+    isProvisional
+    thresholdValidation {
+      activatedCount
+      activatedChurnedCount
+      activatedChurnRate
+      notActivatedCount
+      notActivatedChurnedCount
+      notActivatedChurnRate
+      churnRateGap
+      isFinal
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<CohortsQuery, CohortsQueryVariables>;
+export const OverdueRestaurantsDocument = new TypedDocumentString(`
+    query OverdueRestaurants($accountManagerId: ID!) {
+  overdueRestaurants(accountManagerId: $accountManagerId) {
+    __typename
+    ... on OverdueRestaurants {
+      restaurants {
+        activationScore
+        daysLeftInCommitment
+        restaurant {
+          id
+          name
+          city
+        }
+        followUps {
+          id
+          type
+          outcome
+          followedUpAt
+          accountManagerName
+        }
+      }
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<OverdueRestaurantsQuery, OverdueRestaurantsQueryVariables>;
+export const TeamsDocument = new TypedDocumentString(`
+    query Teams {
+  teams {
+    teamLead {
+      id
+      name
+    }
+    accountManagers {
+      accountManager {
+        id
+        name
+      }
+      atRiskRestaurantCount
+      followedUpWithin7DaysCount
+      overdueRestaurantCount
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<TeamsQuery, TeamsQueryVariables>;
