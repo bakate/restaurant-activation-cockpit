@@ -11,6 +11,13 @@ _Avoid_: AM in code, sales rep, owner
 **Team lead**:
 A manager of account managers. Sees the whole team's portfolios and follow-ups, and is the only one who can grant a commercial discount.
 
+**Head of sales**:
+The manager of the team leads. Sees both teams, like a team lead sees one.
+
+**Persona**:
+A fictional person of Tablée a demo visitor picks instead of signing in. The API enforces the persona's role on every request (ADR 0005).
+_Avoid_: user, login
+
 **Onboarding team**:
 The team that puts signed restaurants live in the back-office. It holds a restaurant until it goes live.
 

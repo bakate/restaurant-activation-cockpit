@@ -8,3 +8,4 @@ One short record per decision that is hard to reverse, surprising without contex
 | 0002 | [The cockpit and the MCP server use GraphQL; ingestion stays REST](0002-graphql-for-the-cockpit-rest-for-ingestion.md)       |
 | 0003 | [Ingestion only lands records; identity resolution and quarantine happen in dbt](0003-identity-resolution-in-dbt.md)         |
 | 0004 | [The activation score is a sum of weighted reasons, computed by dbt except for follow-ups](0004-activation-score-weights.md) |
+| 0005 | [The demo persona reaches the API in a header, unsigned](0005-demo-persona-in-a-header.md)                                   |

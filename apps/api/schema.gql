@@ -1,0 +1,140 @@
+# ------------------------------------------------------
+# THIS FILE WAS AUTOMATICALLY GENERATED (DO NOT MODIFY)
+# ------------------------------------------------------
+
+"""
+Activated at 10 seated bookings within 30 days of going live (ADR 0001).
+"""
+enum ActivationState {
+  ACTIVATED
+  NOT_ACTIVATED
+}
+
+"""
+An at-risk restaurant to call: live, not churned, still in its commitment.
+"""
+type CallListEntry {
+  """The sum of the weights of its reasons (ADR 0004)."""
+  activationScore: Int!
+
+  """The day its commitment ends."""
+  commitmentEndsOn: String!
+  daysLeftInCommitment: Int!
+
+  """The reasons of its activation score, the weightiest first."""
+  reasons: [Reason!]!
+  restaurant: Restaurant!
+  similarRestaurants: SimilarRestaurants!
+}
+
+"""The date of the data: the last successful sync."""
+type DataFreshness {
+  """The day the data describes."""
+  asOfDay: String
+
+  """Older than 36 hours: show a banner."""
+  isStale: Boolean!
+
+  """When the last successful sync committed (ISO 8601)."""
+  syncedAt: String!
+}
+
+"""
+Too few activated restaurants in the area to quote a median: their count only.
+"""
+type NotEnoughSimilarRestaurants {
+  area: String!
+  similarRestaurantCount: Int!
+}
+
+"""
+A demo identity a visitor picks instead of signing in. Send its id in the x-demo-persona header.
+"""
+type Persona {
+  id: ID!
+  name: String!
+  role: PersonaRole!
+}
+
+"""What a persona may read and write."""
+enum PersonaRole {
+  ACCOUNT_MANAGER
+  HEAD_OF_SALES
+  ONBOARDING_TEAM
+  TEAM_LEAD
+}
+
+type Query {
+  """
+  The account manager's at-risk restaurants, by activation score then days left in the commitment. Not capped.
+  """
+  callList: [CallListEntry!]!
+
+  """
+  The persona of the x-demo-persona header. Null when the header is missing or names no persona.
+  """
+  currentPersona: Persona
+
+  """The date of the data. Null before the first sync."""
+  dataFreshness: DataFreshness
+
+  """The personas of the demo login, one click each."""
+  personas: [Persona!]!
+
+  """
+  Every live restaurant the account manager owns, activated or not, by name.
+  """
+  portfolio: [Restaurant!]!
+}
+
+"""
+One fact behind an activation score, with its weight and the action that fixes it.
+"""
+type Reason {
+  """What to ask the restaurant for on the call."""
+  action: String!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+
+  """The fact, with the numbers behind it."""
+  explanation: String!
+
+  """The points it adds to the score."""
+  weight: Int!
+}
+
+"""A live restaurant of a portfolio, as of the last sync."""
+type Restaurant {
+  activationState: ActivationState!
+  city: String!
+  daysSinceLive: Int!
+  id: ID!
+
+  """Can still change until day 37."""
+  isActivationProvisional: Boolean!
+  isChurned: Boolean!
+  name: String!
+
+  """Seated bookings within the activation window."""
+  seatedBookingCount: Int!
+
+  """The day it went live, day 0 of its window."""
+  wentLiveOn: String!
+}
+
+"""
+The medians of the activated restaurants of the area whose activation is final.
+"""
+type SimilarRestaurantMedians {
+  area: String!
+  medianPhotoCount: Float!
+
+  """Seated bookings within the activation window."""
+  medianSeatedBookingCount: Float!
+  medianWeekendSlotCount: Float!
+  similarRestaurantCount: Int!
+}
+
+"""What works nearby. Never names a restaurant."""
+union SimilarRestaurants = NotEnoughSimilarRestaurants | SimilarRestaurantMedians

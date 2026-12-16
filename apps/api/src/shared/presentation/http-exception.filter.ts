@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Logger,
 } from "@nestjs/common";
+import type { GqlContextType } from "@nestjs/graphql";
 import { z } from "zod";
 
 import {
@@ -77,7 +78,12 @@ const toProblemDetails = (exception: unknown): ProblemDetails => {
 export class HttpExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(HttpExceptionFilter.name);
 
-  catch(exception: unknown, host: ArgumentsHost): void {
+  // A GraphQL error goes back to Apollo, which answers it in the GraphQL format.
+  catch(exception: unknown, host: ArgumentsHost): unknown {
+    if (host.getType<GqlContextType>() === "graphql") {
+      return exception;
+    }
+
     const response = host.switchToHttp().getResponse<HttpResponse>();
     const problem = toProblemDetails(exception);
 
@@ -86,5 +92,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     }
 
     response.status(problem.status).type(PROBLEM_JSON_MEDIA_TYPE).json(problem);
+
+    return undefined;
   }
 }

@@ -15,6 +15,13 @@
       "when": 1797378801634,
       "tag": "0001_cockpit_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797380840711,
+      "tag": "0002_call_list",
+      "breakpoints": true
     }
   ]
 }

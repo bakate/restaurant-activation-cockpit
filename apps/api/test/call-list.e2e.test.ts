@@ -1,0 +1,529 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Pool } from "pg";
+import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
+
+import {
+  activationScoreReasonsTable,
+  callListCandidatesTable,
+  restaurantActivationsTable,
+  similarRestaurantsTable,
+  syncsTable,
+} from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
+import * as schema from "#src/shared/infrastructure/database/schema";
+import {
+  createSystemUnderTest,
+  type SystemUnderTest,
+} from "./create-system-under-test";
+
+// DATABASE_URL is the test database here (vitest.e2e.config.ts). The API reads the cockpit
+// schema only: the scenarios seed it as a sync would leave it.
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const database = drizzle(pool, { schema });
+
+const camille = "account-manager-01";
+const hugo = "account-manager-02";
+const teamLead = "team-lead-01";
+const onboardingTeam = "onboarding-team-01";
+
+// The system under test's clock: 2027-03-02T06:00:00Z.
+const lastNight = "2027-03-01T20:30:00Z";
+
+type SeededReason = {
+  readonly code: string;
+  readonly weight: number;
+  readonly action?: string;
+};
+
+type SeededRestaurant = {
+  readonly id: string;
+  readonly name: string;
+  readonly accountManagerId: string;
+  readonly activationState?: "activated" | "not_activated";
+  // Its score is the sum of the weights of its reasons, as the mart computes it.
+  readonly candidate?: {
+    readonly daysLeftInCommitment: number;
+    readonly reasons: ReadonlyArray<SeededReason>;
+  };
+  // The activated restaurants of its area: no median under 5, as the mart gives them.
+  readonly similar?: {
+    readonly count: number;
+    readonly medians?: {
+      readonly photoCount: number;
+      readonly weekendSlotCount: number;
+      readonly seatedBookingCount: number;
+    };
+  };
+};
+
+const seedRestaurants = async (
+  restaurants: ReadonlyArray<SeededRestaurant>,
+): Promise<void> => {
+  for (const {
+    id,
+    name,
+    accountManagerId,
+    activationState = "not_activated",
+    candidate,
+    similar = { count: 0 },
+  } of restaurants) {
+    await database.insert(restaurantActivationsTable).values({
+      restaurantId: id,
+      crmAccountId: `CRM-${id}`,
+      accountManagerId,
+      restaurantName: name,
+      city: "Lyon",
+      postalCode: "69001",
+      signedOn: "2026-12-20",
+      wentLiveOn: "2027-01-05",
+      cohortMonth: "2027-01-01",
+      daysSinceLive: 55,
+      seatedBookingCount: activationState === "activated" ? 14 : 3,
+      activationState,
+      isActivationProvisional: false,
+      churnedOn: null,
+      isChurned: false,
+    });
+    // Like the mart, a row for every live restaurant.
+    await database.insert(similarRestaurantsTable).values({
+      restaurantId: id,
+      area: "Lyon 1er",
+      similarRestaurantCount: similar.count,
+      hasEnoughSimilarRestaurants: similar.medians !== undefined,
+      medianPhotoCount: similar.medians?.photoCount ?? null,
+      medianWeekendSlotCount: similar.medians?.weekendSlotCount ?? null,
+      medianSeatedBookingCount: similar.medians?.seatedBookingCount ?? null,
+    });
+
+    if (candidate !== undefined) {
+      await database.insert(callListCandidatesTable).values({
+        restaurantId: id,
+        accountManagerId,
+        restaurantName: name,
+        area: "Lyon 1er",
+        wentLiveOn: "2027-01-05",
+        daysSinceLive: 55,
+        activationState,
+        isActivationProvisional: false,
+        activationScore: candidate.reasons.reduce(
+          (sum, { weight }) => sum + weight,
+          0,
+        ),
+        reasonCount: candidate.reasons.length,
+        commitmentEndsOn: "2027-03-20",
+        daysLeftInCommitment: candidate.daysLeftInCommitment,
+      });
+      for (const {
+        code,
+        weight,
+        action = `Fix ${code}`,
+      } of candidate.reasons) {
+        await database.insert(activationScoreReasonsTable).values({
+          restaurantId: id,
+          reason: code,
+          weight,
+          explanation: `${code} explained`,
+          action,
+          facts: {},
+        });
+      }
+    }
+  }
+};
+
+const pace = { code: "booking_pace_below_trajectory", weight: 40 };
+const noMenu = { code: "no_menu", weight: 15 };
+const noPhotos = { code: "no_photos", weight: 15 };
+const noWeekendSlots = { code: "no_weekend_slots_open", weight: 20 };
+
+const seedLastSync = (syncedAt: string) =>
+  database.insert(syncsTable).values({
+    syncedAt,
+    asOfDay: "2027-03-01",
+    restaurantCount: 5,
+    cohortCount: 3,
+    changedRowCount: 12,
+  });
+
+// Camille owns three at-risk restaurants and an activated one; Hugo owns one at-risk restaurant.
+const seedPortfolios = async (): Promise<void> => {
+  await seedRestaurants([
+    {
+      id: "BO-C1",
+      name: "Le Comptoir",
+      accountManagerId: camille,
+      candidate: { daysLeftInCommitment: 30, reasons: [pace, noPhotos] },
+    },
+    {
+      id: "BO-C2",
+      name: "La Table",
+      accountManagerId: camille,
+      candidate: {
+        daysLeftInCommitment: 40,
+        reasons: [
+          { ...noMenu, action: "Ask for the menu, with prices" },
+          { ...pace, action: "Find the seated bookings still needed" },
+          { ...noWeekendSlots, action: "Ask to open weekend slots" },
+        ],
+      },
+      similar: {
+        count: 7,
+        medians: {
+          photoCount: 12,
+          weekendSlotCount: 6.5,
+          seatedBookingCount: 18,
+        },
+      },
+    },
+    {
+      id: "BO-C3",
+      name: "Chez Paul",
+      accountManagerId: camille,
+      candidate: { daysLeftInCommitment: 10, reasons: [pace, noMenu] },
+      similar: { count: 3 },
+    },
+    {
+      id: "BO-C4",
+      name: "Au Bon Accueil",
+      accountManagerId: camille,
+      activationState: "activated",
+    },
+    {
+      id: "BO-H1",
+      name: "L'Autre Rive",
+      accountManagerId: hugo,
+      candidate: {
+        daysLeftInCommitment: 5,
+        reasons: [pace, noWeekendSlots, noMenu, noPhotos],
+      },
+    },
+  ]);
+  await seedLastSync(lastNight);
+};
+
+const callListQuery = `
+  query CallList {
+    callList {
+      activationScore
+      daysLeftInCommitment
+      restaurant { id name }
+      reasons { code weight explanation action }
+      similarRestaurants {
+        __typename
+        ... on SimilarRestaurantMedians {
+          area similarRestaurantCount medianPhotoCount medianWeekendSlotCount
+          medianSeatedBookingCount
+        }
+        ... on NotEnoughSimilarRestaurants { area similarRestaurantCount }
+      }
+    }
+  }
+`;
+
+const callListIdsQuery =
+  "query { callList { restaurant { id } activationScore } }";
+
+let system: SystemUnderTest;
+
+beforeEach(async () => {
+  system = await createSystemUnderTest();
+  await pool.query(`
+    TRUNCATE cockpit.restaurant_activations, cockpit.call_list_candidates,
+      cockpit.activation_score_reasons, cockpit.similar_restaurants, cockpit.syncs
+  `);
+});
+
+afterEach(async () => {
+  await system.close();
+});
+
+afterAll(async () => {
+  await pool.end();
+});
+
+const callListIdsOf = async (persona: string) => {
+  const { body } = await system.queryGraphQL({
+    query: callListIdsQuery,
+    persona,
+  });
+
+  return body.data.callList.map(
+    (entry: { restaurant: { id: string } }) => entry.restaurant.id,
+  );
+};
+
+describe("Demo login", () => {
+  it("Given a demo visitor with no persona yet, when they list the personas, then each role can be picked", async () => {
+    const { body } = await system.queryGraphQL({
+      query: "{ personas { id name role } }",
+    });
+
+    expect(body.errors).toBeUndefined();
+    expect(
+      new Set(body.data.personas.map(({ role }: { role: string }) => role)),
+    ).toEqual(
+      new Set([
+        "ACCOUNT_MANAGER",
+        "TEAM_LEAD",
+        "HEAD_OF_SALES",
+        "ONBOARDING_TEAM",
+      ]),
+    );
+    expect(body.data.personas).toContainEqual({
+      id: camille,
+      name: "Camille Laurent",
+      role: "ACCOUNT_MANAGER",
+    });
+  });
+
+  it("Given a persona picked earlier, when the cockpit asks who it acts as, then the API answers with that persona's name and role", async () => {
+    const { body } = await system.queryGraphQL({
+      query: "{ currentPersona { id name role } }",
+      persona: hugo,
+    });
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.currentPersona).toEqual({
+      id: hugo,
+      name: "Hugo Martin",
+      role: "ACCOUNT_MANAGER",
+    });
+  });
+
+  it.each([
+    ["a persona the roster no longer knows", "account-manager-99"],
+    ["no persona", undefined],
+  ])(
+    "Given %s, when the cockpit asks who it acts as, then the API answers none, so the visitor picks again",
+    async (_, persona) => {
+      const { body } = await system.queryGraphQL({
+        query: "{ currentPersona { id } }",
+        persona,
+      });
+
+      expect(body.errors).toBeUndefined();
+      expect(body.data.currentPersona).toBeNull();
+    },
+  );
+
+  it("Given no persona, when the call list is read, then the request is refused as unauthenticated", async () => {
+    await seedPortfolios();
+
+    const { body } = await system.queryGraphQL({ query: callListIdsQuery });
+
+    expect(body.data).toBeNull();
+    expect(body.errors[0].extensions.code).toBe("UNAUTHENTICATED");
+  });
+
+  it("Given a persona the roster does not know, when the call list is read, then the request is refused as unauthenticated", async () => {
+    const { body } = await system.queryGraphQL({
+      query: callListIdsQuery,
+      persona: "account-manager-99",
+    });
+
+    expect(body.errors[0].extensions.code).toBe("UNAUTHENTICATED");
+  });
+
+  it.each([teamLead, onboardingTeam])(
+    "Given the persona %s, when the call list is read, then it is forbidden",
+    async (persona) => {
+      await seedPortfolios();
+
+      const { body } = await system.queryGraphQL({
+        query: callListIdsQuery,
+        persona,
+      });
+
+      expect(body.data).toBeNull();
+      expect(body.errors[0].extensions.code).toBe("FORBIDDEN");
+    },
+  );
+});
+
+describe("Call list of an account manager", () => {
+  it("Given at-risk restaurants in two portfolios, when an account manager reads their call list, then it holds only theirs, by activation score then days left in the commitment", async () => {
+    await seedPortfolios();
+
+    const { body } = await system.queryGraphQL({
+      query: callListIdsQuery,
+      persona: camille,
+    });
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.callList).toEqual([
+      { restaurant: { id: "BO-C2" }, activationScore: 75 },
+      { restaurant: { id: "BO-C3" }, activationScore: 55 },
+      { restaurant: { id: "BO-C1" }, activationScore: 55 },
+    ]);
+    expect(await callListIdsOf(hugo)).toEqual(["BO-H1"]);
+  });
+
+  it("Given more candidates than a screen holds, when the call list is read, then none is left out", async () => {
+    await seedRestaurants(
+      Array.from({ length: 40 }, (_, index) => ({
+        id: `BO-${String(index).padStart(2, "0")}`,
+        name: `Restaurant ${index}`,
+        accountManagerId: camille,
+        candidate: { daysLeftInCommitment: index, reasons: [pace] },
+      })),
+    );
+
+    expect(await callListIdsOf(camille)).toHaveLength(40);
+  });
+
+  it("Given an activated restaurant, when its account manager reads their call list and their portfolio, then it is only in the portfolio", async () => {
+    await seedPortfolios();
+
+    const { body } = await system.queryGraphQL({
+      query: "{ portfolio { id name activationState } }",
+      persona: camille,
+    });
+
+    expect(await callListIdsOf(camille)).not.toContain("BO-C4");
+    expect(body.data.portfolio).toEqual([
+      { id: "BO-C4", name: "Au Bon Accueil", activationState: "ACTIVATED" },
+      { id: "BO-C3", name: "Chez Paul", activationState: "NOT_ACTIVATED" },
+      { id: "BO-C2", name: "La Table", activationState: "NOT_ACTIVATED" },
+      { id: "BO-C1", name: "Le Comptoir", activationState: "NOT_ACTIVATED" },
+    ]);
+  });
+
+  it("Given a restaurant with reasons and enough similar restaurants, when the call list is read, then it shows each reason with its action, the weightiest first, and the medians of its area", async () => {
+    await seedPortfolios();
+
+    const { body } = await system.queryGraphQL({
+      query: callListQuery,
+      persona: camille,
+    });
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.callList[0]).toEqual({
+      activationScore: 75,
+      daysLeftInCommitment: 40,
+      restaurant: { id: "BO-C2", name: "La Table" },
+      reasons: [
+        {
+          code: "booking_pace_below_trajectory",
+          weight: 40,
+          explanation: "booking_pace_below_trajectory explained",
+          action: "Find the seated bookings still needed",
+        },
+        {
+          code: "no_weekend_slots_open",
+          weight: 20,
+          explanation: "no_weekend_slots_open explained",
+          action: "Ask to open weekend slots",
+        },
+        {
+          code: "no_menu",
+          weight: 15,
+          explanation: "no_menu explained",
+          action: "Ask for the menu, with prices",
+        },
+      ],
+      similarRestaurants: {
+        __typename: "SimilarRestaurantMedians",
+        area: "Lyon 1er",
+        similarRestaurantCount: 7,
+        medianPhotoCount: 12,
+        medianWeekendSlotCount: 6.5,
+        medianSeatedBookingCount: 18,
+      },
+    });
+  });
+
+  it("Given fewer than 5 similar restaurants, when the call list is read, then the comparison says there are not enough of them, with no median", async () => {
+    await seedPortfolios();
+
+    const { body } = await system.queryGraphQL({
+      query: callListQuery,
+      persona: camille,
+    });
+
+    expect(body.data.callList[1].similarRestaurants).toEqual({
+      __typename: "NotEnoughSimilarRestaurants",
+      area: "Lyon 1er",
+      similarRestaurantCount: 3,
+    });
+  });
+
+  it("Given a longer call list, when its reasons and similar restaurants are read, then the database is queried as often as for a single restaurant", async () => {
+    await seedRestaurants([
+      {
+        id: "BO-ONE",
+        name: "Seul",
+        accountManagerId: hugo,
+        candidate: { daysLeftInCommitment: 3, reasons: [pace] },
+      },
+      ...Array.from({ length: 12 }, (_, index) => ({
+        id: `BO-${index}`,
+        name: `Restaurant ${index}`,
+        accountManagerId: camille,
+        candidate: { daysLeftInCommitment: index, reasons: [pace] },
+      })),
+    ]);
+
+    const queriesForOne = await system.countDatabaseQueries(() =>
+      system.queryGraphQL({ query: callListQuery, persona: hugo }),
+    );
+    const queriesForTwelve = await system.countDatabaseQueries(() =>
+      system.queryGraphQL({ query: callListQuery, persona: camille }),
+    );
+
+    expect(queriesForTwelve).toBe(queriesForOne);
+  });
+});
+
+describe("Date of the data", () => {
+  const freshnessQuery = "{ dataFreshness { syncedAt asOfDay isStale } }";
+
+  it("Given a sync last night, when an account manager reads the date of the data, then it shows that sync, with no banner", async () => {
+    await seedLastSync(lastNight);
+
+    const { body } = await system.queryGraphQL({
+      query: freshnessQuery,
+      persona: camille,
+    });
+
+    expect(body.data.dataFreshness).toEqual({
+      syncedAt: "2027-03-01T20:30:00Z",
+      asOfDay: "2027-03-01",
+      isStale: false,
+    });
+  });
+
+  it("Given a last sync more than 36 hours old, when the date of the data is read, then it is stale and the cockpit shows a banner", async () => {
+    await seedLastSync(lastNight);
+    system.setClock("2027-03-03T08:30:01Z");
+
+    const { body } = await system.queryGraphQL({
+      query: freshnessQuery,
+      persona: camille,
+    });
+
+    expect(body.data.dataFreshness.isStale).toBe(true);
+  });
+
+  it("Given no sync yet, when the date of the data is read, then there is none", async () => {
+    const { body } = await system.queryGraphQL({
+      query: freshnessQuery,
+      persona: camille,
+    });
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.dataFreshness).toBeNull();
+  });
+});
+
+describe("Query limits", () => {
+  it("Given a query that asks for the same fields many times over, when it is sent, then it is rejected as too complex", async () => {
+    const aliases = Array.from(
+      { length: 40 },
+      (_, index) => `copy${index}: personas { id name role }`,
+    ).join(" ");
+
+    const { body } = await system.queryGraphQL({ query: `{ ${aliases} }` });
+
+    expect(body.data).toBeUndefined();
+    expect(body.errors[0].extensions.code).toBe("QUERY_TOO_COMPLEX");
+  });
+});

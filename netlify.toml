@@ -1,0 +1,14 @@
+# The React cockpit on Netlify's free plan. The browser reaches the API through this site, on the
+# same origin, so the API needs no CORS (ADR 0002).
+[build]
+  base = "."
+  command = "pnpm --filter 'web...' build"
+  publish = "apps/web/dist"
+
+# The API on Render (terraform output -raw api_url). Netlify forwards the request headers, the
+# demo persona's included.
+[[redirects]]
+  from = "/api/*"
+  to = "https://restaurant-activation-cockpit-api.onrender.com/api/:splat"
+  status = 200
+  force = true

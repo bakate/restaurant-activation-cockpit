@@ -1,0 +1,56 @@
+/* eslint-disable */
+import * as types from './graphql';
+
+
+
+/**
+ * Map of all GraphQL operations in the project.
+ *
+ * This map has several performance disadvantages:
+ * 1. It is not tree-shakeable, so it will include all operations in the project.
+ * 2. It is not minifiable, so the string of a GraphQL query will be multiple times inside the bundle.
+ * 3. It does not support dead code elimination, so it will add unused operations.
+ *
+ * Therefore it is highly recommended to use the babel or swc plugin for production.
+ * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
+ */
+type Documents = {
+    "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        code\n        weight\n        explanation\n        action\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n": typeof types.CallListDocument,
+    "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n": typeof types.DataFreshnessDocument,
+    "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n": typeof types.CurrentPersonaDocument,
+    "\n  query Personas {\n    personas {\n      id\n      name\n      role\n    }\n  }\n": typeof types.PersonasDocument,
+    "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n": typeof types.PortfolioDocument,
+};
+const documents: Documents = {
+    "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        code\n        weight\n        explanation\n        action\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n": types.CallListDocument,
+    "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n": types.DataFreshnessDocument,
+    "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n": types.CurrentPersonaDocument,
+    "\n  query Personas {\n    personas {\n      id\n      name\n      role\n    }\n  }\n": types.PersonasDocument,
+    "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n": types.PortfolioDocument,
+};
+
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        code\n        weight\n        explanation\n        action\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n"): typeof import('./graphql').CallListDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n"): typeof import('./graphql').DataFreshnessDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n"): typeof import('./graphql').CurrentPersonaDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Personas {\n    personas {\n      id\n      name\n      role\n    }\n  }\n"): typeof import('./graphql').PersonasDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n"): typeof import('./graphql').PortfolioDocument;
+
+
+export function graphql(source: string) {
+  return (documents as any)[source] ?? {};
+}

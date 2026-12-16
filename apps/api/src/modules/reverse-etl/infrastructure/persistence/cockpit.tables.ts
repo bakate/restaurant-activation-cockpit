@@ -3,9 +3,13 @@ import {
   boolean,
   check,
   date,
+  doublePrecision,
+  index,
   integer,
+  jsonb,
   numeric,
   pgSchema,
+  primaryKey,
   text,
   timestamp,
   uuid,
@@ -45,7 +49,75 @@ export const restaurantActivationsTable = cockpitSchema.table(
       "restaurant_activations_activation_state_check",
       sql`${table.activationState} in ('activated', 'not_activated')`,
     ),
+    // An account manager reads their own portfolio.
+    index("restaurant_activations_account_manager_id_index").on(
+      table.accountManagerId,
+    ),
   ],
+);
+
+// One row per call list candidate, from the call_list_candidates mart: the live restaurants at
+// risk, not churned and still in their commitment (ADR 0004). The API orders them.
+export const callListCandidatesTable = cockpitSchema.table(
+  "call_list_candidates",
+  {
+    restaurantId: text("restaurant_id").primaryKey(),
+    accountManagerId: text("account_manager_id").notNull(),
+    restaurantName: text("restaurant_name").notNull(),
+    area: text("area").notNull(),
+    wentLiveOn: date("went_live_on", { mode: "string" }).notNull(),
+    daysSinceLive: integer("days_since_live").notNull(),
+    activationState: text("activation_state", {
+      enum: activationStates,
+    }).notNull(),
+    isActivationProvisional: boolean("is_activation_provisional").notNull(),
+    activationScore: integer("activation_score").notNull(),
+    reasonCount: integer("reason_count").notNull(),
+    commitmentEndsOn: date("commitment_ends_on", { mode: "string" }).notNull(),
+    daysLeftInCommitment: integer("days_left_in_commitment").notNull(),
+  },
+  (table) => [
+    check(
+      "call_list_candidates_activation_state_check",
+      sql`${table.activationState} in ('activated', 'not_activated')`,
+    ),
+    // An account manager reads their own call list.
+    index("call_list_candidates_account_manager_id_index").on(
+      table.accountManagerId,
+    ),
+  ],
+);
+
+// One row per reason that applies to a live restaurant, from the activation_score_reasons mart:
+// its weight, its readable explanation, the action that fixes it and the numbers behind it.
+export const activationScoreReasonsTable = cockpitSchema.table(
+  "activation_score_reasons",
+  {
+    restaurantId: text("restaurant_id").notNull(),
+    reason: text("reason").notNull(),
+    weight: integer("weight").notNull(),
+    explanation: text("explanation").notNull(),
+    action: text("action").notNull(),
+    facts: jsonb("facts").$type<Record<string, unknown>>().notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.restaurantId, table.reason] })],
+);
+
+// One row per live restaurant, from the similar_restaurants mart: the medians of the activated
+// restaurants of its area, missing under the minimum count. No restaurant is ever named.
+export const similarRestaurantsTable = cockpitSchema.table(
+  "similar_restaurants",
+  {
+    restaurantId: text("restaurant_id").primaryKey(),
+    area: text("area").notNull(),
+    similarRestaurantCount: integer("similar_restaurant_count").notNull(),
+    hasEnoughSimilarRestaurants: boolean(
+      "has_enough_similar_restaurants",
+    ).notNull(),
+    medianPhotoCount: doublePrecision("median_photo_count"),
+    medianWeekendSlotCount: doublePrecision("median_weekend_slot_count"),
+    medianSeatedBookingCount: doublePrecision("median_seated_booking_count"),
+  },
 );
 
 // One row per monthly cohort going live, from the cohort_activation mart.

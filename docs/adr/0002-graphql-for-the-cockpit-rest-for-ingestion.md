@@ -12,7 +12,7 @@ Authorization lives in two places: a guard per resolver checks the role, and the
 
 GraphQL costs what REST gives for free, and each cost has a counter:
 
-- **N+1 queries**: a request-scoped DataLoader batches reasons and follow-ups by restaurant, one `WHERE id = ANY($1)` each.
+- **N+1 queries**: a view's use case reads the reasons and follow-ups of all its restaurants at once, one `WHERE id = ANY($1)` each, and the domain composes them, so a field never loads per restaurant. Batching there, not in request-scoped DataLoaders under the resolvers, keeps the score, its reasons and the follow-up overlay in one module (ADR 0004).
 - **Unbounded queries on a public demo**: a depth limit (about 6) and a complexity limit reject a query before it runs; introspection is off in production.
 - **No HTTP cache**: every operation is a `POST`. It is accepted. The data changes once a night, 12 account managers use it, and the API reads tables the reverse ETL already computed. Persisted queries sent as `GET` behind a CDN are the answer if the load grows.
 
@@ -29,6 +29,6 @@ GraphQL costs what REST gives for free, and each cost has a counter:
 
 - The ingestion module keeps the REST conventions of `b2b-order-platform`: Problem Details and e2e scenarios over HTTP. The read modules expose resolvers only.
 - The web app gets `graphql-codegen` instead of the template's `openapi-codegen`, which stays deferred.
-- The browser reaches `/graphql` through the Netlify proxy, on the same origin, so the API needs no CORS. The MCP server calls the Render service directly.
+- The browser reaches `/api/graphql` through the Netlify proxy, on the same origin, so the API needs no CORS. The MCP server calls the Render service directly.
 - Tests of the cockpit and the MCP server go through the GraphQL seam, per persona.
 - A field that becomes sensitive for one role, such as an owner's contact, will need field-level authorization, and a growing load will need persisted queries and cursor pagination.

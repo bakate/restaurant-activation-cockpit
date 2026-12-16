@@ -2,7 +2,7 @@
 
 `restaurant-activation-cockpit` is a portfolio project: an internal tool that tells account managers which newly live restaurants to call, why, and what to say. Start with `README.md` for the problem and the metrics.
 
-It is a Turborepo monorepo with pnpm workspaces and catalogs (`pnpm-workspace.yaml`), bootstrapped from [`bakate/turborepo-template`](https://github.com/bakate/turborepo-template). Root configs and `tooling/` follow the template; change them there first, not here. `apps/api` is a NestJS API (health checks and the ingestion module), deployed on Render with a Neon database; `terraform/` provisions both. `dbt/` is the dbt project that builds the `analytics` schema from `raw`; it is a uv project, not a pnpm workspace, and `uv run dbt build` tests it. The planned shape:
+It is a Turborepo monorepo with pnpm workspaces and catalogs (`pnpm-workspace.yaml`), bootstrapped from [`bakate/turborepo-template`](https://github.com/bakate/turborepo-template). Root configs and `tooling/` follow the template; change them there first, not here. `apps/api` is a NestJS API (health checks, the REST ingestion module and the GraphQL read API), deployed on Render with a Neon database; `terraform/` provisions both. `apps/web` is the React cockpit, deployed on Netlify (`netlify.toml`), whose GraphQL types are generated from `apps/api/schema.gql`. `dbt/` is the dbt project that builds the `analytics` schema from `raw`; it is a uv project, not a pnpm workspace, and `uv run dbt build` tests it. The planned shape:
 
 ```text
 deterministic generator (simulate-day)

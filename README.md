@@ -16,7 +16,9 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Then the sync copies these marts into the `cockpit` schema the API will read. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Then the sync copies these marts into the `cockpit` schema the API reads.
+
+Milestone S3 has started: an account manager picks their persona on the demo login and sees their call list, ordered by activation score then days left in the commitment, each restaurant with its reasons, the action that fixes each one and the comparison with similar restaurants, and the date of the data, with a banner past 36 hours. The cockpit (`apps/web`, React) reads the GraphQL API (ADR 0002). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -86,7 +88,7 @@ The nightly batch runs `dbt build` against production after sending the day; a f
 
 ## Sync the cockpit schema
 
-The in-house reverse ETL copies the four marts from `analytics` into the `cockpit` schema, which the API reads and never `analytics`. Both schemas live in the same database, so the sync is SQL that runs inside PostgreSQL: it upserts every row of each mart, rewriting only the rows that differ, and deletes the rows a mart no longer holds, in one transaction. A reader sees the previous sync until it commits; a failed statement, such as a mart row that breaks a constraint of the cockpit tables, rolls the whole sync back. Running it again on the same marts changes nothing.
+The in-house reverse ETL copies seven marts from `analytics` into the `cockpit` schema, which the API reads and never `analytics`. Both schemas live in the same database, so the sync is SQL that runs inside PostgreSQL: it upserts every row of each mart, rewriting only the rows that differ, and deletes the rows a mart no longer holds, in one transaction. A reader sees the previous sync until it commits; a failed statement, such as a mart row that breaks a constraint of the cockpit tables, rolls the whole sync back. Running it again on the same marts changes nothing.
 
 Each sync that changes the data records its time and the day the marts describe in `cockpit.syncs`; the last row is the date the cockpit will show.
 
@@ -97,6 +99,23 @@ psql "$DATABASE_URL" -c "SELECT synced_at, as_of_day FROM cockpit.syncs ORDER BY
 ```
 
 The nightly batch runs the sync after `dbt build`, and only when it succeeded: a failed model or test leaves the cockpit on the last successful sync. A failed sync opens or comments the same "Nightly batch failed" issue. CI runs the sync on the empty marts of its dbt job, so a mart column the cockpit tables no longer match fails the pull request.
+
+## Run the cockpit locally
+
+The cockpit is a React app that reads the GraphQL API at `/api/graphql`; Vite proxies it to the API in development. Its typed documents are generated from `apps/api/schema.gql`, the SDL the API writes from its resolvers when it starts outside production and commits.
+
+```bash
+pnpm --filter api dev                # the API, after a sync of the cockpit schema
+pnpm --filter web dev                # http://localhost:5173: pick a persona
+pnpm --filter web codegen            # after changing a query or the schema
+```
+
+There is no sign-in: a visitor picks a persona, and the cockpit sends its id in the `x-demo-persona` header (ADR 0005). The API enforces the persona's role on every query: only an account manager reads a call list, and only their own. Introspection is off in production, and a query deeper than 6 levels or costing more than 100 fields is rejected before it runs.
+
+```bash
+curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-demo-persona: account-manager-01' \
+  -d '{"query":"{ dataFreshness { asOfDay isStale } callList { activationScore restaurant { name reasons { explanation action } } } }"}'
+```
 
 ## Deploy
 
@@ -110,5 +129,7 @@ terraform init
 terraform apply       # then: curl "$(terraform output -raw api_health_url)"
 terraform destroy     # removes both
 ```
+
+Netlify builds the cockpit from `netlify.toml` and proxies `/api/*` to the Render service, so the browser calls the API on the same origin. The Netlify site is linked to the repository once, in Netlify's UI, on the free plan.
 
 Render rebuilds `apps/api/Dockerfile` on each push to `main`. It probes `/api/health/live`, which never touches the database, so Neon can suspend its compute; `/api/health` checks the database too.
