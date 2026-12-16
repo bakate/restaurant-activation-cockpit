@@ -22,10 +22,14 @@ type ChartPoint = ChartedCohort & Record<RateState, number | null>;
 
 // A series is one stroke: a final rate is solid, a provisional one dashed. The last final rate
 // before a provisional one is in both series, so the dashed segment starts where the solid ends.
+// The chart reads left to right, oldest month first, whatever order the cohorts come in: a
+// cohort's month is its first day, an ISO date, so its text sorts in time order.
 const chartPointsOf = (
-  latestFirst: ReadonlyArray<ChartedCohort>,
+  cohorts: ReadonlyArray<ChartedCohort>,
 ): Array<ChartPoint> => {
-  const oldestFirst = latestFirst.toReversed();
+  const oldestFirst = cohorts.toSorted((cohort, otherCohort) =>
+    cohort.cohortMonth.localeCompare(otherCohort.cohortMonth),
+  );
   const startsTheDashedSegment = (index: number): boolean =>
     oldestFirst[index + 1]?.isProvisional === true;
 

@@ -292,6 +292,21 @@ const rowOf = async (month: string): Promise<HTMLElement> => {
   return row;
 };
 
+// A visitor's pointer over the chart, from its left edge: Recharts shows the nearest cohort.
+const pointAt = (chart: HTMLElement, fromLeft: number): void => {
+  const plot = chart.querySelector(".recharts-wrapper");
+  if (plot === null) {
+    throw new Error("The chart is not drawn.");
+  }
+  fireEvent.mouseMove(plot, { clientX: fromLeft, clientY: 100 });
+};
+
+// The months the chart's axis reads, left to right.
+const chartMonthsOf = (chart: HTMLElement): Array<string> =>
+  within(chart)
+    .getAllByText(/ 20\d\d$/)
+    .map((tick) => tick.textContent ?? "");
+
 describe("Cohorts", () => {
   // jsdom lays nothing out: the chart gets the size a browser would give it, or draws nothing.
   beforeEach(() => {
@@ -392,6 +407,41 @@ describe("Cohorts", () => {
       true,
     );
     expect(within(await rowOf("août 2026")).getByText("65 %")).toBeDefined();
+  });
+
+  it("Given the last final cohort before a provisional one, when a visitor points at it on the chart, then the chart names its rate once, as final", async () => {
+    answerRequestsWith(cohortsAnswer);
+    renderView(<Cohorts persona={claire} />);
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37/,
+    });
+
+    // From the left, past June and July: August, where the dashed segment starts.
+    pointAt(chart, 560);
+
+    expect(await within(chart).findByText("65 %")).toBeDefined();
+    expect(within(chart).getAllByText("65 %")).toHaveLength(1);
+    // The legend names the provisional series; the tooltip does not.
+    expect(within(chart).getAllByText("Taux provisoire")).toHaveLength(1);
+  });
+
+  it("Given cohorts listed oldest first, when the chart draws them, then it still reads from the oldest month to the latest", async () => {
+    const { cohorts } = (await cohortsAnswer().json()).data;
+    answerRequestsWith(
+      graphQLAnswer({ data: { cohorts: cohorts.toReversed() } }),
+    );
+    renderView(<Cohorts persona={claire} />);
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37/,
+    });
+
+    expect(chartMonthsOf(chart)).toEqual([
+      "juin 2026",
+      "juil. 2026",
+      "août 2026",
+      "févr. 2027",
+    ]);
   });
 
   it("Given a visitor reading English, when the cohorts open, then the chart's caption and series are in English", async () => {
