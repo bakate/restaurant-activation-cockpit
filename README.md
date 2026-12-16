@@ -60,7 +60,7 @@ psql "$DATABASE_URL" -c "TRUNCATE raw.import_records, raw.import_batches"
 
 ## Build the analytics schema
 
-The dbt project (`dbt/`) reads every record in `raw` and builds the `analytics` schema: staging views, intermediate tables, and four marts.
+The dbt project (`dbt/`) reads every record in `raw` and builds the `analytics` schema: staging views, intermediate tables, and the marts.
 
 Identity is resolved first, in `int_signature_matches` (ADR 0003): a CRM signature matches the back-office restaurant with its exact back-office ID, if it is the first signature naming it. Every other signature is quarantined with its reason (missing back-office ID, unknown back-office ID, re-signature, CRM duplicate) and counts in no metric. Quarantined records stay in `raw`, and every build matches the whole history again: a signature that arrived before its restaurant's first back-office event matches at the next build.
 
@@ -68,8 +68,12 @@ Identity is resolved first, in `int_signature_matches` (ADR 0003): a CRM signatu
 - `restaurant_activation`: each live restaurant, activated or not activated (ADR 0001), provisional until day 37, and whether it has churned.
 - `cohort_activation`: the activation rate of each monthly cohort going live, the north star. A churned restaurant stays in its cohort; the current cohort is provisional.
 - `threshold_validation`: the 6-month churn of activated and not-activated restaurants per cohort, the check ADR 0001 asks for.
+- `activation_score_reason_catalog`: every reason of the activation score once, with its weight, its action and who computes it (ADR 0004). The API reads the "no follow-up yet" reason from it.
+- `activation_score_reasons` and `activation_scores`: the reasons of each live restaurant's activation score, each with its weight, its numbers and its action, and whether the restaurant is at risk. The "no follow-up yet" reason is added by the API.
+- `call_list_candidates`: the live restaurants at risk, not churned and still in their commitment. A not-activated restaurant stays one past day 30, until its commitment ends.
+- `similar_restaurants`: for each live restaurant, the medians of the activated restaurants of its area, or none under 5 of them.
 
-The thresholds are the `vars` of `dbt/dbt_project.yml`, the settings file: changing one changes the marts at the next build, without a code change. `as_of_day` sets the day the marts describe (default: today in Paris).
+The thresholds and the score's weights are the `vars` of `dbt/dbt_project.yml`, the settings file: changing one changes the marts at the next build, without a code change. `as_of_day` sets the day the marts describe (default: today in Paris).
 
 ```bash
 cd dbt
