@@ -324,7 +324,7 @@ describe("Draft an email from computed facts", () => {
       .split("\n")
       .filter((line: string) => line.startsWith("- "));
     expect(proposals).toEqual([
-      "- ouvrir quelques créneaux supplémentaires, notamment le week-end, et compléter votre page",
+      "- faire le point ensemble sur ce qui freine les réservations",
       "- ouvrir des créneaux le vendredi soir et le week-end",
     ]);
   });
