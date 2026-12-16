@@ -46,6 +46,9 @@ vars:
   # The churn the threshold validation compares: a cancellation within this many months of the
   # signature.
   churn_window_months: 6
+  # A signed restaurant not live this many days after its signature is blocked: the onboarding
+  # team's list.
+  blocked_after_days: 14
   # The first months of a contract, after which the restaurant can cancel each month: a call list
   # candidate is still in its commitment.
   commitment_months: 3

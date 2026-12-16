@@ -7,6 +7,7 @@ import { followUpsTable } from "#src/modules/activation/infrastructure/persisten
 import {
   activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
+  blockedRestaurantsTable,
   callListCandidatesTable,
   cohortActivationsTable,
   quarantineCountsTable,
@@ -36,7 +37,8 @@ const createMarts = async (): Promise<void> => {
     DROP TABLE IF EXISTS analytics.restaurant_activation, analytics.cohort_activation,
       analytics.threshold_validation, analytics.quarantine_counts,
       analytics.call_list_candidates, analytics.activation_score_reasons,
-      analytics.similar_restaurants, analytics.activation_score_reason_catalog;
+      analytics.similar_restaurants, analytics.activation_score_reason_catalog,
+      analytics.blocked_restaurants;
     CREATE TABLE analytics.restaurant_activation (
       restaurant_id text, crm_account_id text, account_manager_id text, restaurant_name text,
       city text, postal_code text, signed_on date, went_live_on date, cohort_month date,
@@ -74,6 +76,11 @@ const createMarts = async (): Promise<void> => {
       has_enough_similar_restaurants boolean, median_photo_count double precision,
       median_weekend_slot_count double precision, median_seated_booking_count double precision,
       as_of_day date
+    );
+    CREATE TABLE analytics.blocked_restaurants (
+      restaurant_id text, restaurant_name text, city text, signed_on date,
+      days_since_signature integer, is_menu_missing boolean, is_bank_details_missing boolean,
+      is_photos_missing boolean, as_of_day date
     );
   `);
 };
@@ -174,8 +181,26 @@ const rebuildMarts = async (): Promise<void> => {
     TRUNCATE analytics.restaurant_activation, analytics.cohort_activation,
       analytics.threshold_validation, analytics.quarantine_counts,
       analytics.call_list_candidates, analytics.activation_score_reasons,
-      analytics.similar_restaurants, analytics.activation_score_reason_catalog
+      analytics.similar_restaurants, analytics.activation_score_reason_catalog,
+      analytics.blocked_restaurants
   `);
+};
+
+// Signed on 30 November, not live 14 days later: blocked, with no bank details and no photos.
+const insertMartBlockedRestaurant = async ({
+  restaurantId,
+  asOfDay,
+}: {
+  readonly restaurantId: string;
+  readonly asOfDay: string;
+}): Promise<void> => {
+  await pool.query(
+    `INSERT INTO analytics.blocked_restaurants VALUES (
+      $1::text, 'Chez ' || $1::text, 'Nantes', '2026-11-30', $2::date - date '2026-11-30',
+      false, true, true, $2::date
+    )`,
+    [restaurantId, asOfDay],
+  );
 };
 
 // The reason catalog mart, with the weights of the settings file.
@@ -204,6 +229,10 @@ const readCockpit = async () => ({
     .from(activationScoreReasonsTable)
     .orderBy(asc(activationScoreReasonsTable.reason)),
   similarRestaurants: await database.select().from(similarRestaurantsTable),
+  blockedRestaurants: await database
+    .select()
+    .from(blockedRestaurantsTable)
+    .orderBy(asc(blockedRestaurantsTable.restaurantId)),
   reasonCatalog: await database
     .select()
     .from(activationScoreReasonCatalogTable)
@@ -222,7 +251,7 @@ beforeEach(async () => {
       cockpit.threshold_validations, cockpit.quarantine_counts, cockpit.syncs,
       cockpit.call_list_candidates, cockpit.activation_score_reasons,
       cockpit.similar_restaurants, cockpit.activation_score_reason_catalog,
-      cockpit.follow_ups
+      cockpit.follow_ups, cockpit.blocked_restaurants
   `);
 });
 
@@ -418,6 +447,51 @@ describe("Reverse ETL into the cockpit schema", () => {
       },
     ]);
     expect(cockpit.similarRestaurants).toHaveLength(2);
+  });
+
+  it("Given blocked restaurants, when one goes live by the next night, then the next sync keeps the other, one day older, and drops it", async () => {
+    await buildFirstNightMarts();
+    await insertMartBlockedRestaurant({
+      restaurantId: "BO-8",
+      asOfDay: "2026-12-14",
+    });
+    await insertMartBlockedRestaurant({
+      restaurantId: "BO-9",
+      asOfDay: "2026-12-14",
+    });
+    await syncCockpit({
+      database,
+      clock: createTestClock({ now: firstNight }),
+    });
+
+    expect((await readCockpit()).blockedRestaurants).toEqual([
+      {
+        restaurantId: "BO-8",
+        restaurantName: "Chez BO-8",
+        city: "Nantes",
+        signedOn: "2026-11-30",
+        daysSinceSignature: 14,
+        isMenuMissing: false,
+        isBankDetailsMissing: true,
+        isPhotosMissing: true,
+      },
+      expect.objectContaining({ restaurantId: "BO-9" }),
+    ]);
+
+    await rebuildMarts();
+    await insertMartCohort({ asOfDay: "2026-12-15", activatedCount: 1 });
+    await insertMartBlockedRestaurant({
+      restaurantId: "BO-9",
+      asOfDay: "2026-12-15",
+    });
+    await syncCockpit({
+      database,
+      clock: createTestClock({ now: secondNight }),
+    });
+
+    expect((await readCockpit()).blockedRestaurants).toEqual([
+      expect.objectContaining({ restaurantId: "BO-9", daysSinceSignature: 15 }),
+    ]);
   });
 
   it("Given a reason catalog mart, when the cockpit is synced, then it holds each reason's weight, and a weight changed in the settings file replaces it the next night", async () => {

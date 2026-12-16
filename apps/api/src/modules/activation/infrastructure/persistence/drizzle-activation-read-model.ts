@@ -4,6 +4,11 @@ import type {
   ActivationReadModel,
   LastSync,
 } from "#src/modules/activation/application/ports/activation-read-model.port";
+import {
+  type BlockedRestaurant,
+  type OnboardingItem,
+  onboardingItems,
+} from "#src/modules/activation/domain/blocked-restaurant";
 import type { CallListCandidate } from "#src/modules/activation/domain/call-list";
 import type { Cohort } from "#src/modules/activation/domain/cohort";
 import type {
@@ -15,6 +20,7 @@ import type {
 import {
   activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
+  blockedRestaurantsTable,
   callListCandidatesTable,
   cohortActivationsTable,
   restaurantActivationsTable,
@@ -106,8 +112,32 @@ const toCohort = ({
   },
 });
 
+type BlockedRestaurantRow = typeof blockedRestaurantsTable.$inferSelect;
+
+// The mart's flag that tells each item is missing.
+const missingFlagByItem = {
+  menu: "isMenuMissing",
+  bank_details: "isBankDetailsMissing",
+  photos: "isPhotosMissing",
+} as const satisfies Record<OnboardingItem, keyof BlockedRestaurantRow>;
+
+const toBlockedRestaurant = (row: BlockedRestaurantRow): BlockedRestaurant => ({
+  id: row.restaurantId,
+  name: row.restaurantName,
+  city: row.city,
+  signedOn: row.signedOn,
+  daysSinceSignature: row.daysSinceSignature,
+  missingItems: onboardingItems.filter((item) => row[missingFlagByItem[item]]),
+});
+
 export class DrizzleActivationReadModel implements ActivationReadModel {
   constructor(private readonly database: Database) {}
+
+  async blockedRestaurants(): Promise<Array<BlockedRestaurant>> {
+    const rows = await this.database.select().from(blockedRestaurantsTable);
+
+    return rows.map(toBlockedRestaurant);
+  }
 
   async callListCandidatesOf(
     accountManagerIds: ReadonlyArray<string>,

@@ -58,7 +58,6 @@ export const createEnglish = (format: Format): Messages => {
         HEAD_OF_SALES: { one: "Head of sales", other: "Head of sales" },
         ONBOARDING_TEAM: { one: "Onboarding team", other: "Onboarding team" },
       },
-      roleViewLater: "The view of this role comes with a later milestone.",
     },
     dataFreshness: {
       noDataTitle: "No data yet",
@@ -223,6 +222,33 @@ export const createEnglish = (format: Format): Messages => {
         lastFollowUp: "Last follow-up",
       },
       neverFollowedUp: "Never followed up",
+    },
+    blockedRestaurants: {
+      loading: "Loading the blocked restaurants",
+      loadError: "The blocked restaurants could not be loaded",
+      title: (count) =>
+        format.count(count, {
+          one: "blocked restaurant",
+          other: "blocked restaurants",
+        }),
+      intro:
+        "The signed restaurants not live 14 days after their signature, the oldest first, with what they miss.",
+      emptyTitle: "No blocked restaurant",
+      emptyBody: "Every restaurant signed 14 days ago or more is live.",
+      columns: {
+        restaurant: "Restaurant",
+        city: "City",
+        signedOn: "Signed on",
+        daysSinceSignature: "Since signature",
+        missing: "Missing",
+      },
+      daysSinceSignature: (days) => format.count(days, nouns.day),
+      items: {
+        MENU: "Menu",
+        BANK_DETAILS: "Bank details",
+        PHOTOS: "Photos",
+      },
+      nothingMissing: "Nothing missing",
     },
     cohorts: {
       loading: "Loading the cohorts",

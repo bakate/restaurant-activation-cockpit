@@ -49,6 +49,9 @@ const photosRate = 0.8;
 const menuRate = 0.75;
 const slotsRate = 0.9;
 const noWeekendSlotsRate = 0.3;
+// A restaurant cannot go live without its bank details: every live restaurant gave them, and most
+// blocked ones did not, the onboarding team's usual blocker.
+const blockedBankDetailsRate = 0.3;
 
 // Bookings are simulated over the activation window and until day 37, and a bit beyond.
 const bookingDaysAfterLive = 45;
@@ -195,6 +198,7 @@ export const simulateLifecycle = ({
           readonly weekdaySlotCount: number;
           readonly weekendSlotCount: number;
         }
+      | { readonly type: "bank-details-added" }
       | { readonly type: "went-live" },
   ): void => {
     const eventId = `EV-${random.identifier(10)}`;
@@ -355,6 +359,11 @@ export const simulateLifecycle = ({
   }
 
   churn(blocked ? "blocked" : goLive(signedOn + liveDelay));
+
+  // Drawn after every earlier draw, so the records of the history sent before it never change.
+  if (!blocked || random.next() < blockedBankDetailsRate) {
+    backOfficeEvent(beforeLive(), { type: "bank-details-added" });
+  }
 
   return deliveries;
 };

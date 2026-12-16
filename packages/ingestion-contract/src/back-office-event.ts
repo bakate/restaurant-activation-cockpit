@@ -9,6 +9,7 @@ export const backOfficeEventTypes = [
   "photos-uploaded",
   "menu-published",
   "slots-opened",
+  "bank-details-added",
   "went-live",
 ] as const;
 
@@ -39,6 +40,12 @@ export const backOfficeEventRecordSchema = z.discriminatedUnion("type", [
     type: z.literal("slots-opened"),
     weekdaySlotCount: z.number().int().min(0).max(1000),
     weekendSlotCount: z.number().int().min(0).max(1000),
+  }),
+  // That the restaurant gave its bank details, never the details themselves: the platform sees no
+  // payment data (ADR 0001). A restaurant cannot go live without them.
+  z.strictObject({
+    ...backOfficeEventFields,
+    type: z.literal("bank-details-added"),
   }),
   z.strictObject({
     ...backOfficeEventFields,

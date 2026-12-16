@@ -15,6 +15,7 @@ import * as types from './graphql';
  * Learn more about it here: https://the-guild.dev/graphql/codegen/plugins/presets/preset-client#reducing-bundle-size
  */
 type Documents = {
+    "\n  query BlockedRestaurants {\n    blockedRestaurants {\n      id\n      name\n      city\n      signedOn\n      daysSinceSignature\n      missingItems\n    }\n  }\n": typeof types.BlockedRestaurantsDocument,
     "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        __typename\n        code\n        weight\n        explanation\n        action\n        ... on BookingPaceBelowTrajectoryReason {\n          seatedBookingCount\n          expectedSeatedBookingCount\n          daysIntoWindow\n          activationSeatedBookingThreshold\n          activationWindowDays\n        }\n        ... on ProvisionalActivationLostReason {\n          seatedBookingCount\n          lateNoShowCount\n          activationSeatedBookingThreshold\n        }\n      }\n      isFollowUpOverdue\n      followUps {\n        id\n        type\n        outcome\n        note\n        followedUpAt\n        accountManagerName\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n": typeof types.CallListDocument,
     "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n": typeof types.DataFreshnessDocument,
     "\n  mutation RecordFollowUp($input: RecordFollowUpInput!) {\n    recordFollowUp(input: $input) {\n      __typename\n    }\n  }\n": typeof types.RecordFollowUpDocument,
@@ -26,6 +27,7 @@ type Documents = {
     "\n  query Teams {\n    teams {\n      teamLead {\n        id\n        name\n      }\n      accountManagers {\n        accountManager {\n          id\n          name\n        }\n        atRiskRestaurantCount\n        followedUpWithin7DaysCount\n        overdueRestaurantCount\n      }\n    }\n  }\n": typeof types.TeamsDocument,
 };
 const documents: Documents = {
+    "\n  query BlockedRestaurants {\n    blockedRestaurants {\n      id\n      name\n      city\n      signedOn\n      daysSinceSignature\n      missingItems\n    }\n  }\n": types.BlockedRestaurantsDocument,
     "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        __typename\n        code\n        weight\n        explanation\n        action\n        ... on BookingPaceBelowTrajectoryReason {\n          seatedBookingCount\n          expectedSeatedBookingCount\n          daysIntoWindow\n          activationSeatedBookingThreshold\n          activationWindowDays\n        }\n        ... on ProvisionalActivationLostReason {\n          seatedBookingCount\n          lateNoShowCount\n          activationSeatedBookingThreshold\n        }\n      }\n      isFollowUpOverdue\n      followUps {\n        id\n        type\n        outcome\n        note\n        followedUpAt\n        accountManagerName\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n": types.CallListDocument,
     "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n": types.DataFreshnessDocument,
     "\n  mutation RecordFollowUp($input: RecordFollowUpInput!) {\n    recordFollowUp(input: $input) {\n      __typename\n    }\n  }\n": types.RecordFollowUpDocument,
@@ -37,6 +39,10 @@ const documents: Documents = {
     "\n  query Teams {\n    teams {\n      teamLead {\n        id\n        name\n      }\n      accountManagers {\n        accountManager {\n          id\n          name\n        }\n        atRiskRestaurantCount\n        followedUpWithin7DaysCount\n        overdueRestaurantCount\n      }\n    }\n  }\n": types.TeamsDocument,
 };
 
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query BlockedRestaurants {\n    blockedRestaurants {\n      id\n      name\n      city\n      signedOn\n      daysSinceSignature\n      missingItems\n    }\n  }\n"): typeof import('./graphql').BlockedRestaurantsDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
