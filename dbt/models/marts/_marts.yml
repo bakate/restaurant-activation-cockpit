@@ -25,6 +25,9 @@ models:
       - name: is_activation_provisional
         description: True until no status in the window can change any more (day 37).
         data_tests: [not_null]
+      - name: commitment_ends_on
+        description: The end of the commitment, the first months of the contract from its signature.
+        data_tests: [not_null]
       - name: churned_on
         description: The day its contract cancellation took effect, if it has by the as-of day.
       - name: is_churned
@@ -66,6 +69,109 @@ models:
           - unique
           - not_null
       - name: quarantined_record_count
+        data_tests: [not_null]
+
+  - name: activation_score_reason_catalog
+    description: >
+      Every reason of the activation score once, with its weight from the settings, its action,
+      and who computes it (ADR 0004). The API reads the weight and action of "no follow-up yet"
+      here, through the reverse ETL.
+    columns:
+      - name: reason
+        data_tests: [unique, not_null]
+      - name: weight
+        description: From the activation_score_weights setting.
+        data_tests: [not_null]
+      - name: action
+        description: What the account manager asks the restaurant to do about it.
+        data_tests: [not_null]
+      - name: computed_by
+        description: dbt for the reasons computed from ingested data, api for those from follow-ups.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["dbt", "api"]
+
+  - name: activation_score_reasons
+    description: >
+      The reasons of the activation score of each live restaurant (ADR 0004), one row per reason
+      that applies, with its explanation and the numbers behind it, and the weight and action of
+      the reason catalog. The "no follow-up yet" reason is the API's.
+    columns:
+      - name: restaurant_id
+        data_tests: [not_null]
+      - name: reason
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('activation_score_reason_catalog')
+                field: reason
+      - name: weight
+        description: The reason's weight in the catalog. Empty for a reason the catalog lacks.
+        data_tests: [not_null]
+      - name: explanation
+        description: >
+          The reason in an English sentence, with its numbers, for the cockpit. A draft is written
+          from facts, in the restaurant's language.
+        data_tests: [not_null]
+      - name: action
+        description: The reason's action in the catalog.
+        data_tests: [not_null]
+      - name: facts
+        description: >
+          The numbers behind the reason, as a JSON object: the interface drafts and the MCP server
+          quote, so renaming a key breaks them. Per reason:
+          booking_pace_below_trajectory has seated_booking_count, expected_seated_booking_count,
+          days_since_live, days_left_in_window, seated_bookings_needed,
+          activation_seated_booking_threshold and activation_window_days;
+          provisional_activation_lost has seated_booking_count, late_no_show_count and
+          activation_seated_booking_threshold; no_weekend_slots_open has weekend_slot_count;
+          no_menu has dish_count; no_photos has photo_count.
+        data_tests: [not_null]
+
+  - name: activation_scores
+    description: >
+      The activation score of each live restaurant, the sum of its reasons' weights, and whether
+      it is at risk (ADR 0004).
+    columns:
+      - name: restaurant_id
+        data_tests: [unique, not_null]
+      - name: activation_score
+        description: Higher is more urgent. Follow-ups are not in it.
+        data_tests: [not_null]
+      - name: is_at_risk
+        description: >
+          Not activated, with a score from the at-risk threshold, or with its window over.
+        data_tests: [not_null]
+
+  - name: call_list_candidates
+    description: >
+      The live restaurants that are at risk, not churned, and still in their commitment: the call
+      list before the API adds follow-ups and orders it.
+    columns:
+      - name: restaurant_id
+        data_tests: [unique, not_null]
+      - name: account_manager_id
+        data_tests: [not_null]
+      - name: commitment_ends_on
+        description: The end of the first months of the contract, from its signature.
+      - name: days_left_in_commitment
+        description: The second key of the call list's order, after the score.
+
+  - name: similar_restaurants
+    description: >
+      For each live restaurant, the medians of the activated restaurants of its area whose
+      activation is final, itself left out. Under the minimum, only their count.
+    columns:
+      - name: restaurant_id
+        data_tests: [unique, not_null]
+      - name: area
+        description: The arrondissement in Paris, Lyon and Marseille, the city elsewhere.
+        data_tests: [not_null]
+      - name: has_enough_similar_restaurants
+        description: False under the minimum, when every median is empty.
         data_tests: [not_null]
 
 unit_tests:
@@ -141,6 +247,7 @@ unit_tests:
             seated_booking_count: 10,
             activation_state: activated,
             is_activation_provisional: false,
+            commitment_ends_on: 2026-04-01,
             churned_on: null,
             is_churned: false,
           }
@@ -151,6 +258,7 @@ unit_tests:
             seated_booking_count: 9,
             activation_state: not_activated,
             is_activation_provisional: false,
+            commitment_ends_on: 2026-04-01,
             churned_on: 2026-03-01,
             is_churned: true,
           }
@@ -249,7 +357,8 @@ unit_tests:
   - name: late_no_show_before_day_37_undoes_an_activation
     description: >
       Given the restaurant activated at day 35, when the next build sees a no-show reported late
-      for its booking of day 27, then it is not activated any more, still provisionally.
+      for its booking of day 27, then it is not activated any more, still provisionally. A no-show
+      reported on its booked date was never seated, so it is not a late one.
     model: restaurant_activation
     overrides:
       vars: { as_of_day: "2026-04-05" }
@@ -276,12 +385,20 @@ unit_tests:
               restaurant_id: BO-DAY-35,
               booked_for: 2026-03-28,
               status: no_show,
+              no_show_reported_on: 2026-04-02,
+            }
+          - {
+              restaurant_id: BO-DAY-35,
+              booked_for: 2026-03-10,
+              status: no_show,
+              no_show_reported_on: 2026-03-10,
             }
     expect:
       rows:
         - {
             restaurant_id: BO-DAY-35,
             seated_booking_count: 9,
+            late_no_show_count: 1,
             activation_state: not_activated,
             is_activation_provisional: true,
           }
@@ -454,6 +571,531 @@ unit_tests:
             not_activated_churn_rate: null,
             churn_rate_gap: null,
             is_final: false,
+          }
+
+  - name: missing_levers_are_reasons_with_their_action
+    description: >
+      Given three restaurants on pace, one with nothing in its profile, one without weekend
+      slots, and one with photos, a menu and weekend slots, when reasons are computed, then the
+      first has no photos, no menu and no weekend slots open, the second only no weekend slots,
+      and the third none; each reason has the weight and action of the catalog.
+    model: activation_score_reasons
+    given:
+      - input: ref('restaurant_activation')
+        rows:
+          - &on_pace
+            restaurant_id: BO-BARE
+            days_since_live: 10
+            seated_booking_count: 5
+            late_no_show_count: 0
+            activation_state: not_activated
+            is_activation_provisional: true
+          - { <<: *on_pace, restaurant_id: BO-NO-WEEKEND }
+          - { <<: *on_pace, restaurant_id: BO-COMPLETE }
+      - input: ref('int_restaurant_profiles')
+        rows:
+          - {
+              restaurant_id: BO-BARE,
+              photo_count: 0,
+              dish_count: 0,
+              weekend_slot_count: 0,
+            }
+          - {
+              restaurant_id: BO-NO-WEEKEND,
+              photo_count: 3,
+              dish_count: 20,
+              weekend_slot_count: 0,
+            }
+          - {
+              restaurant_id: BO-COMPLETE,
+              photo_count: 3,
+              dish_count: 20,
+              weekend_slot_count: 6,
+            }
+      - &reason_catalog
+        input: ref('activation_score_reason_catalog')
+        rows:
+          - {
+              reason: booking_pace_below_trajectory,
+              weight: 40,
+              action: Find bookings,
+            }
+          - {
+              reason: provisional_activation_lost,
+              weight: 30,
+              action: Handle no-shows,
+            }
+          - {
+              reason: no_weekend_slots_open,
+              weight: 20,
+              action: Open weekend slots,
+            }
+          - { reason: no_menu, weight: 15, action: Publish the menu }
+          - { reason: no_photos, weight: 15, action: Upload photos }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-BARE,
+            reason: no_weekend_slots_open,
+            weight: 20,
+            action: Open weekend slots,
+            facts: '{"weekend_slot_count": 0}',
+          }
+        - {
+            restaurant_id: BO-BARE,
+            reason: no_menu,
+            weight: 15,
+            action: Publish the menu,
+            facts: '{"dish_count": 0}',
+          }
+        - {
+            restaurant_id: BO-BARE,
+            reason: no_photos,
+            weight: 15,
+            action: Upload photos,
+            facts: '{"photo_count": 0}',
+          }
+        - {
+            restaurant_id: BO-NO-WEEKEND,
+            reason: no_weekend_slots_open,
+            weight: 20,
+            action: Open weekend slots,
+            facts: '{"weekend_slot_count": 0}',
+          }
+
+  - name: score_weights_are_settings
+    description: >
+      Given the settings, when the weight of "no photos" is set to 50, then the catalog gives it
+      50, without a code change, and "no follow-up yet" is the API's.
+    model: activation_score_reason_catalog
+    overrides:
+      vars:
+        activation_score_weights:
+          booking_pace_below_trajectory: 40
+          provisional_activation_lost: 30
+          no_weekend_slots_open: 20
+          no_menu: 15
+          no_photos: 50
+          no_follow_up_yet: 10
+    given: []
+    expect:
+      rows:
+        - {
+            reason: booking_pace_below_trajectory,
+            weight: 40,
+            computed_by: dbt,
+          }
+        - { reason: provisional_activation_lost, weight: 30, computed_by: dbt }
+        - { reason: no_weekend_slots_open, weight: 20, computed_by: dbt }
+        - { reason: no_menu, weight: 15, computed_by: dbt }
+        - { reason: no_photos, weight: 50, computed_by: dbt }
+        - { reason: no_follow_up_yet, weight: 10, computed_by: api }
+
+  - name: booking_pace_below_the_trajectory_to_10_by_day_30
+    description: >
+      Given restaurants with a complete profile, one with 4 seated bookings at day 15, one with 5,
+      one on the day it goes live, and one with 7 at day 40, when reasons are computed, then the
+      first is below the trajectory (5 expected) with the bookings it still needs, and the last
+      too, with no day left in its window.
+    model: activation_score_reasons
+    given:
+      - input: ref('restaurant_activation')
+        rows:
+          - &live
+            restaurant_id: BO-BEHIND
+            days_since_live: 15
+            seated_booking_count: 4
+            late_no_show_count: 0
+            activation_state: not_activated
+            is_activation_provisional: true
+          - { <<: *live, restaurant_id: BO-ON-PACE, seated_booking_count: 5 }
+          - {
+              <<: *live,
+              restaurant_id: BO-DAY-0,
+              days_since_live: 0,
+              seated_booking_count: 0,
+            }
+          - {
+              <<: *live,
+              restaurant_id: BO-PAST-WINDOW,
+              days_since_live: 40,
+              seated_booking_count: 7,
+              is_activation_provisional: false,
+            }
+      - input: ref('int_restaurant_profiles')
+        rows:
+          - &complete_profile
+            restaurant_id: BO-BEHIND
+            photo_count: 3
+            dish_count: 20
+            weekend_slot_count: 6
+          - { <<: *complete_profile, restaurant_id: BO-ON-PACE }
+          - { <<: *complete_profile, restaurant_id: BO-DAY-0 }
+          - { <<: *complete_profile, restaurant_id: BO-PAST-WINDOW }
+      - *reason_catalog
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-BEHIND,
+            reason: booking_pace_below_trajectory,
+            weight: 40,
+            explanation: "4 seated bookings in 15 days, 5.0 expected on the way to 10 by day 30",
+            action: Find bookings,
+            facts: '{"seated_booking_count": 4, "expected_seated_booking_count": 5.0, "days_since_live": 15, "days_left_in_window": 15, "seated_bookings_needed": 6, "activation_seated_booking_threshold": 10, "activation_window_days": 30}',
+          }
+        - {
+            restaurant_id: BO-PAST-WINDOW,
+            reason: booking_pace_below_trajectory,
+            weight: 40,
+            explanation: "7 seated bookings in 30 days, 10.0 expected on the way to 10 by day 30",
+            action: Find bookings,
+            facts: '{"seated_booking_count": 7, "expected_seated_booking_count": 10.0, "days_since_live": 40, "days_left_in_window": 0, "seated_bookings_needed": 3, "activation_seated_booking_threshold": 10, "activation_window_days": 30}',
+          }
+
+  - name: late_no_shows_under_the_threshold_lose_a_provisional_activation
+    description: >
+      Given a restaurant at day 34 back to 9 seated bookings after a late no-show, the same at
+      day 40, and one at day 34 that never reached 10, when reasons are computed, then only the
+      first has lost its provisional activation; all three are below the trajectory.
+    model: activation_score_reasons
+    given:
+      - input: ref('restaurant_activation')
+        rows:
+          - &lost
+            restaurant_id: BO-LOST
+            days_since_live: 34
+            seated_booking_count: 9
+            late_no_show_count: 1
+            activation_state: not_activated
+            is_activation_provisional: true
+          - {
+              <<: *lost,
+              restaurant_id: BO-LOST-FOR-GOOD,
+              days_since_live: 40,
+              is_activation_provisional: false,
+            }
+          - {
+              <<: *lost,
+              restaurant_id: BO-NEVER-AT-10,
+              seated_booking_count: 8,
+            }
+      - input: ref('int_restaurant_profiles')
+        rows:
+          - &profile
+            restaurant_id: BO-LOST
+            photo_count: 3
+            dish_count: 20
+            weekend_slot_count: 6
+          - { <<: *profile, restaurant_id: BO-LOST-FOR-GOOD }
+          - { <<: *profile, restaurant_id: BO-NEVER-AT-10 }
+      - *reason_catalog
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-LOST,
+            reason: provisional_activation_lost,
+            weight: 30,
+            explanation: "Back to 9 seated bookings, under 10, after late no-shows: 1",
+          }
+        - {
+            restaurant_id: BO-LOST,
+            reason: booking_pace_below_trajectory,
+            weight: 40,
+            explanation: "9 seated bookings in 30 days, 10.0 expected on the way to 10 by day 30",
+          }
+        - {
+            restaurant_id: BO-LOST-FOR-GOOD,
+            reason: booking_pace_below_trajectory,
+            weight: 40,
+            explanation: "9 seated bookings in 30 days, 10.0 expected on the way to 10 by day 30",
+          }
+        - {
+            restaurant_id: BO-NEVER-AT-10,
+            reason: booking_pace_below_trajectory,
+            weight: 40,
+            explanation: "8 seated bookings in 30 days, 10.0 expected on the way to 10 by day 30",
+          }
+
+  - name: score_is_the_sum_of_weights_and_sets_the_risk
+    description: >
+      Given restaurants in their window with a pace reason (40), with two missing levers (35),
+      with no reason, an activated one with a missing lever, and one past day 30 with a missing
+      lever (20), when scores are computed, then the first is at risk from the threshold of 40,
+      the last because its window is over, and the others are not.
+    model: activation_scores
+    given: &scored_restaurants
+      - input: ref('activation_score_reasons')
+        rows:
+          - { restaurant_id: BO-PACE, weight: 40 }
+          - { restaurant_id: BO-LEVERS, weight: 20 }
+          - { restaurant_id: BO-LEVERS, weight: 15 }
+          - { restaurant_id: BO-ACTIVATED, weight: 15 }
+          - { restaurant_id: BO-PAST-WINDOW, weight: 20 }
+      - input: ref('restaurant_activation')
+        rows:
+          - &in_window
+            restaurant_id: BO-PACE
+            days_since_live: 10
+            activation_state: not_activated
+          - { <<: *in_window, restaurant_id: BO-LEVERS }
+          - { <<: *in_window, restaurant_id: BO-NONE }
+          - {
+              <<: *in_window,
+              restaurant_id: BO-ACTIVATED,
+              activation_state: activated,
+            }
+          - {
+              <<: *in_window,
+              restaurant_id: BO-PAST-WINDOW,
+              days_since_live: 30,
+            }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-PACE,
+            activation_score: 40,
+            reason_count: 1,
+            is_at_risk: true,
+          }
+        - {
+            restaurant_id: BO-LEVERS,
+            activation_score: 35,
+            reason_count: 2,
+            is_at_risk: false,
+          }
+        - {
+            restaurant_id: BO-NONE,
+            activation_score: 0,
+            reason_count: 0,
+            is_at_risk: false,
+          }
+        - {
+            restaurant_id: BO-ACTIVATED,
+            activation_score: 15,
+            reason_count: 1,
+            is_at_risk: false,
+          }
+        - {
+            restaurant_id: BO-PAST-WINDOW,
+            activation_score: 20,
+            reason_count: 1,
+            is_at_risk: true,
+          }
+
+  - name: at_risk_threshold_is_a_setting
+    description: >
+      Given the same restaurants, when the at-risk threshold is set to 35, then the one with two
+      missing levers is at risk too, without a code change.
+    model: activation_scores
+    overrides:
+      vars: { at_risk_score_threshold: 35 }
+    given: *scored_restaurants
+    expect:
+      rows:
+        - { restaurant_id: BO-PACE, is_at_risk: true }
+        - { restaurant_id: BO-LEVERS, is_at_risk: true }
+        - { restaurant_id: BO-NONE, is_at_risk: false }
+        - { restaurant_id: BO-ACTIVATED, is_at_risk: false }
+        - { restaurant_id: BO-PAST-WINDOW, is_at_risk: true }
+
+  - name: candidate_is_at_risk_not_churned_and_in_its_commitment
+    description: >
+      Given on 20 March a not-activated restaurant past day 30 whose commitment ends on 5 April,
+      one at risk in its window, one whose commitment ended on 10 March, a churned one, an activated one and one
+      not at risk, when candidates are computed, then only the first two are candidates, each
+      with the days left before its commitment ends.
+    model: call_list_candidates
+    given:
+      - input: ref('restaurant_activation')
+        rows:
+          - &signed_in_january
+            restaurant_id: BO-PAST-DAY-30
+            account_manager_id: account-manager-01
+            city: Paris
+            postal_code: "75011"
+            commitment_ends_on: 2026-04-05
+            days_since_live: 64
+            activation_state: not_activated
+            is_churned: false
+            as_of_day: 2026-03-20
+          - {
+              <<: *signed_in_january,
+              restaurant_id: BO-IN-WINDOW,
+              city: Bordeaux,
+              postal_code: "33000",
+              commitment_ends_on: 2026-06-01,
+              days_since_live: 10,
+            }
+          - {
+              <<: *signed_in_january,
+              restaurant_id: BO-COMMITMENT-ENDED,
+              commitment_ends_on: 2026-03-10,
+            }
+          - {
+              <<: *signed_in_january,
+              restaurant_id: BO-CHURNED,
+              is_churned: true,
+            }
+          - {
+              <<: *signed_in_january,
+              restaurant_id: BO-ACTIVATED,
+              activation_state: activated,
+            }
+          - { <<: *signed_in_january, restaurant_id: BO-NOT-AT-RISK }
+      - input: ref('activation_scores')
+        rows:
+          - {
+              restaurant_id: BO-PAST-DAY-30,
+              activation_score: 60,
+              is_at_risk: true,
+            }
+          - {
+              restaurant_id: BO-IN-WINDOW,
+              activation_score: 40,
+              is_at_risk: true,
+            }
+          - {
+              restaurant_id: BO-COMMITMENT-ENDED,
+              activation_score: 60,
+              is_at_risk: true,
+            }
+          - {
+              restaurant_id: BO-CHURNED,
+              activation_score: 60,
+              is_at_risk: true,
+            }
+          - {
+              restaurant_id: BO-ACTIVATED,
+              activation_score: 15,
+              is_at_risk: false,
+            }
+          - {
+              restaurant_id: BO-NOT-AT-RISK,
+              activation_score: 35,
+              is_at_risk: false,
+            }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-PAST-DAY-30,
+            area: Paris 75011,
+            activation_score: 60,
+            commitment_ends_on: 2026-04-05,
+            days_left_in_commitment: 16,
+          }
+        - {
+            restaurant_id: BO-IN-WINDOW,
+            area: Bordeaux,
+            activation_score: 40,
+            commitment_ends_on: 2026-06-01,
+            days_left_in_commitment: 73,
+          }
+
+  - name: similar_restaurants_give_medians_from_5
+    description: >
+      Given 5 activated restaurants with a final activation in the 11th arrondissement, one
+      activated provisionally, a not-activated one, and an activated one in the 3rd, when similar
+      restaurants are compared, then the not-activated one gets the medians of the 5; each of the
+      5 compares with 4 others only and gets no median, nor does the one in the 3rd.
+    model: similar_restaurants
+    given:
+      - input: ref('restaurant_activation')
+        rows:
+          - &activated_in_the_11th
+            restaurant_id: BO-1
+            city: Paris
+            postal_code: "75011"
+            activation_state: activated
+            is_activation_provisional: false
+            seated_booking_count: 10
+          - {
+              <<: *activated_in_the_11th,
+              restaurant_id: BO-2,
+              seated_booking_count: 12,
+            }
+          - {
+              <<: *activated_in_the_11th,
+              restaurant_id: BO-3,
+              seated_booking_count: 14,
+            }
+          - {
+              <<: *activated_in_the_11th,
+              restaurant_id: BO-4,
+              seated_booking_count: 16,
+            }
+          - {
+              <<: *activated_in_the_11th,
+              restaurant_id: BO-5,
+              seated_booking_count: 30,
+            }
+          - {
+              <<: *activated_in_the_11th,
+              restaurant_id: BO-PROVISIONAL,
+              is_activation_provisional: true,
+              seated_booking_count: 50,
+            }
+          - {
+              <<: *activated_in_the_11th,
+              restaurant_id: BO-NOT-ACTIVATED,
+              activation_state: not_activated,
+              is_activation_provisional: true,
+              seated_booking_count: 3,
+            }
+          - {
+              <<: *activated_in_the_11th,
+              restaurant_id: BO-IN-THE-3RD,
+              postal_code: "75003",
+            }
+      - input: ref('int_restaurant_profiles')
+        rows:
+          - { restaurant_id: BO-1, photo_count: 2, weekend_slot_count: 0 }
+          - { restaurant_id: BO-2, photo_count: 4, weekend_slot_count: 4 }
+          - { restaurant_id: BO-3, photo_count: 6, weekend_slot_count: 8 }
+          - { restaurant_id: BO-4, photo_count: 8, weekend_slot_count: 8 }
+          - { restaurant_id: BO-5, photo_count: 10, weekend_slot_count: 12 }
+          - {
+              restaurant_id: BO-PROVISIONAL,
+              photo_count: 50,
+              weekend_slot_count: 50,
+            }
+          - {
+              restaurant_id: BO-NOT-ACTIVATED,
+              photo_count: 0,
+              weekend_slot_count: 0,
+            }
+          - {
+              restaurant_id: BO-IN-THE-3RD,
+              photo_count: 5,
+              weekend_slot_count: 5,
+            }
+    expect:
+      rows:
+        - &not_enough
+          restaurant_id: BO-1
+          area: Paris 75011
+          similar_restaurant_count: 4
+          has_enough_similar_restaurants: false
+          median_photo_count: null
+          median_weekend_slot_count: null
+          median_seated_booking_count: null
+        - { <<: *not_enough, restaurant_id: BO-2 }
+        - { <<: *not_enough, restaurant_id: BO-3 }
+        - { <<: *not_enough, restaurant_id: BO-4 }
+        - { <<: *not_enough, restaurant_id: BO-5 }
+        - &medians_of_the_5
+          restaurant_id: BO-PROVISIONAL
+          area: Paris 75011
+          similar_restaurant_count: 5
+          has_enough_similar_restaurants: true
+          median_photo_count: 6
+          median_weekend_slot_count: 8
+          median_seated_booking_count: 14
+        - { <<: *medians_of_the_5, restaurant_id: BO-NOT-ACTIVATED }
+        - {
+            <<: *not_enough,
+            restaurant_id: BO-IN-THE-3RD,
+            area: Paris 75003,
+            similar_restaurant_count: 0,
           }
 
   - name: quarantined_signatures_are_counted_per_source_and_reason

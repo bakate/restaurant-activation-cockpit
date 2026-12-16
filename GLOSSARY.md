@@ -69,14 +69,21 @@ A booking the diner neither honoured nor cancelled. The restaurant reports it, s
 ## Follow-up
 
 **At risk**:
-A live restaurant that is not activated and is unlikely to be by the end of its window, according to the activation score.
+A live restaurant that is not activated and is unlikely to be by the end of its window, according to the activation score, or whose window is over. ADR 0004 sets the threshold.
+
+**Call list**:
+The at-risk restaurants of an account manager's portfolio that are not churned and still in their commitment, ordered by activation score, then by the days left in the commitment.
+_Avoid_: risk list, to-do list
 
 **Activation score**:
 A weighted set of rules over a restaurant's data. Every point it gives or takes comes with a readable reason.
 _Avoid_: health score, risk model
 
 **Reason**:
-One fact behind an activation score, such as "no photos" or "no weekend slots open", with the action that fixes it.
+One fact behind an activation score, such as "no photos" or "no weekend slots open", with its weight, the numbers behind it and the action that fixes it.
+
+**Similar restaurants**:
+The activated restaurants of a restaurant's area whose activation is final. Only their medians are shown, and none when fewer than 5 exist.
 
 **Follow-up**:
 An account manager's contact with a restaurant (call or email), recorded in the cockpit.

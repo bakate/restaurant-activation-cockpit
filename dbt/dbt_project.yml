@@ -46,5 +46,24 @@ vars:
   # The churn the threshold validation compares: a cancellation within this many months of the
   # signature.
   churn_window_months: 6
+  # The first months of a contract, after which the restaurant can cancel each month: a call list
+  # candidate is still in its commitment.
+  commitment_months: 3
+  # The weight of each reason of the activation score (ADR 0004). The score is the sum of the
+  # weights of the reasons that apply. dbt computes every reason but the last: the API adds "no
+  # follow-up yet" when the call list is read, with the weight the activation_score_reason_catalog
+  # mart publishes, never by reading this file. A new reason starts with a row in that mart.
+  activation_score_weights:
+    booking_pace_below_trajectory: 40
+    provisional_activation_lost: 30
+    no_weekend_slots_open: 20
+    no_menu: 15
+    no_photos: 15
+    no_follow_up_yet: 10
+  # A not-activated restaurant is at risk from this score, or once its activation window is over.
+  at_risk_score_threshold: 40
+  # Fewer activated restaurants than this in an area give no median: the group is too small to
+  # quote, and too close to naming a competitor.
+  similar_restaurant_minimum_count: 5
   # The day the marts describe, in Paris. Empty: today. Tests and replays of the history set it.
   as_of_day:
