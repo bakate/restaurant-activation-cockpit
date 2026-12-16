@@ -351,6 +351,21 @@ describe("Cohorts", () => {
     expect(within(rate).queryByText(/pts$/)).toBeNull();
   });
 
+  it("Given the cohorts, when they open, then a chart captioned for a screen reader comes before the table, which keeps every figure", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37 de chaque cohorte, mois après mois/,
+    });
+    expect(chart.compareDocumentPosition(screen.getByRole("table"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+    expect(within(chart).queryByText("65 %")).toBeNull();
+    expect(within(await rowOf("août 2026")).getByText("65 %")).toBeDefined();
+  });
+
   it("Given a visitor reading English, when the cohorts open, then a change and its screen-reader words are in English", async () => {
     answerRequestsWith(cohortsAnswer);
     renderView(
@@ -369,5 +384,10 @@ describe("Cohorts", () => {
     });
     expect(within(rate).getByText("65%")).toBeDefined();
     expect(within(rate).getByText("up")).toBeDefined();
+    expect(
+      screen.getByRole("figure", {
+        name: /^Activation rate at day 37 of each cohort, month over month/,
+      }),
+    ).toBeDefined();
   });
 });

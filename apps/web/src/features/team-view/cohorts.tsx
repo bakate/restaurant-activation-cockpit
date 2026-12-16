@@ -16,6 +16,7 @@ import { Figure, type FigureChange } from "../../shared/figure/figure";
 import { executeGraphQL } from "../../shared/graphql-client";
 import { useI18n } from "../../shared/i18n/i18n";
 import type { Persona } from "../personas/persona";
+import { CohortsChart } from "./cohorts-chart";
 
 const cohortsDocument = graphql(`
   query Cohorts {
@@ -114,6 +115,7 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
       <Text size="sm" c="dimmed">
         {t.cohorts.intro}
       </Text>
+      <CohortsChart cohorts={cohorts.data.cohorts} />
       <Table.ScrollContainer minWidth={900}>
         <Table verticalSpacing="sm" highlightOnHover>
           <Table.Thead>

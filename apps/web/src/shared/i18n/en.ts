@@ -250,6 +250,11 @@ export const createEnglish = (format: Format): Messages => {
       validation: { final: "Final", inProgress: "In progress" },
       validationHint:
         "Final once every activation is and the 6 months of each restaurant have passed",
+      chart: {
+        caption:
+          "Activation rate at day 37 of each cohort, month over month; dashed, a provisional rate. The table below gives every figure.",
+        series: { final: "Final rate", provisional: "Provisional rate" },
+      },
     },
   };
 };
