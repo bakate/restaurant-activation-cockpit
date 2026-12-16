@@ -1,0 +1,185 @@
+import type {
+  ActivationState,
+  PersonaRole,
+} from "../../generated/graphql/graphql";
+import type { Format, Noun } from "../format";
+import type { RequestFailureKind } from "../graphql-client";
+import type { Locale } from "./locales";
+import type {
+  BookingPaceFacts,
+  ProvisionalActivationLostFacts,
+  ReasonText,
+} from "./reason-facts";
+
+// The reference catalog: its shape is the Messages type every other locale satisfies. Its terms
+// are the _French_ labels of GLOSSARY.md.
+export const createFrench = (format: Format) => {
+  const nouns = {
+    day: { one: "jour", other: "jours" },
+    restaurant: { one: "restaurant", other: "restaurants" },
+    seatedBooking: {
+      one: "réservation honorée",
+      other: "réservations honorées",
+    },
+    photo: { one: "photo", other: "photos" },
+    weekendSlot: { one: "créneau le week-end", other: "créneaux le week-end" },
+    lateNoShow: {
+      one: "no-show signalé en retard",
+      other: "no-shows signalés en retard",
+    },
+    dayLeft: { one: "jour restant", other: "jours restants" },
+  } satisfies Record<string, Noun>;
+
+  return {
+    nouns,
+    localeNames: { fr: "Français", en: "English" } satisfies Record<
+      Locale,
+      string
+    >,
+    localePicker: { label: "Langue" },
+    failures: {
+      retry: "Réessayer",
+      reload: "Recharger la page",
+      kinds: {
+        unreachable:
+          "L'API ne répond pas. Sur le plan gratuit de Render, elle se réveille en une minute environ : réessayez.",
+        unauthenticated:
+          "Cette persona n'est plus reconnue par l'API. Changez de persona.",
+        forbidden: "Le rôle de cette persona ne donne pas accès à cette vue.",
+        unexpected:
+          "Une erreur inattendue s'est produite. Réessayez ; si elle persiste, elle est dans les journaux de l'API.",
+      } satisfies Record<RequestFailureKind, string>,
+      viewCrashTitle: "Cette vue a rencontré une erreur",
+      viewCrashBody:
+        "Le reste du cockpit fonctionne. Réessayez d'afficher cette vue.",
+      appCrashTitle: "Le cockpit a rencontré une erreur",
+      appCrashBody: "Rechargez la page pour repartir de zéro.",
+    },
+    personas: {
+      title: "Cockpit d'activation",
+      intro:
+        "Choisissez une persona pour voir le cockpit comme elle. Tablée, ses équipes et ses restaurants sont fictifs.",
+      loadError: "Les personas n'ont pas pu être chargées",
+      currentLoadError: "Votre persona n'a pas pu être chargée",
+      switch: "Changer de persona",
+      roles: {
+        ACCOUNT_MANAGER: { one: "Account manager", other: "Account managers" },
+        TEAM_LEAD: { one: "Team lead", other: "Team leads" },
+        HEAD_OF_SALES: { one: "Head of sales", other: "Head of sales" },
+        ONBOARDING_TEAM: {
+          one: "Équipe onboarding",
+          other: "Équipe onboarding",
+        },
+      } satisfies Record<PersonaRole, Noun>,
+      roleViewLater: "La vue de ce rôle arrive avec un prochain jalon.",
+    },
+    dataFreshness: {
+      noDataTitle: "Pas encore de données",
+      noDataBody: "Le batch de nuit n'a pas encore synchronisé le cockpit.",
+      description: ({
+        asOfDay,
+        syncedAt,
+      }: {
+        readonly asOfDay: string | null;
+        readonly syncedAt: string;
+      }) =>
+        `Données ${asOfDay === null ? "d'une synchronisation vide" : `du ${format.day(asOfDay)}`}, synchronisées le ${format.instant(syncedAt)} (Paris).`,
+      staleTitle: "Les données ont plus de 36 heures",
+      staleBody:
+        "Un restaurant a peut-être déjà corrigé ce que disent ses raisons.",
+    },
+    tabs: { callList: "Liste d'appels", portfolio: "Portefeuille" },
+    activation: {
+      states: {
+        ACTIVATED: "Activé",
+        NOT_ACTIVATED: "Non activé",
+      } satisfies Record<ActivationState, string>,
+      churned: "Résilié",
+      provisional: "Provisoire",
+      provisionalHint:
+        "Provisoire : un no-show signalé en retard peut encore la changer jusqu'au jour 37",
+    },
+    callList: {
+      loading: "Chargement de la liste d'appels",
+      loadError: "La liste d'appels n'a pas pu être chargée",
+      emptyTitle: "Aucun restaurant à appeler",
+      emptyBody: "Aucun restaurant de votre portefeuille n'est à risque.",
+      liveFor: (days: number) =>
+        `En ligne depuis ${format.count(days, nouns.day)}`,
+      seatedBookings: (count: number) =>
+        format.count(count, nouns.seatedBooking),
+      daysLeft: (days: number) => format.count(days, nouns.dayLeft),
+      score: (score: number) => `Score ${score}`,
+      why: "Pourquoi : ",
+      similarRestaurants: {
+        caption: ({
+          count,
+          area,
+        }: {
+          readonly count: number;
+          readonly area: string;
+        }) =>
+          `Médiane de ${format.count(count, { one: "restaurant activé", other: "restaurants activés" })} à ${area}, sur leurs 30 premiers jours`,
+        notEnough: (area: string) =>
+          `Pas assez de restaurants comparables à ${area} pour comparer.`,
+        medians: {
+          photos: (value: number) => format.count(value, nouns.photo),
+          weekendSlots: (value: number) =>
+            format.count(value, nouns.weekendSlot),
+          seatedBookings: (value: number) =>
+            format.count(value, nouns.seatedBooking),
+        },
+      },
+    },
+    reasons: {
+      bookingPaceBelowTrajectory: (facts: BookingPaceFacts): ReasonText => ({
+        explanation: `${format.count(facts.seatedBookingCount, nouns.seatedBooking)} en ${format.count(facts.daysIntoWindow, nouns.day)}, ${format.number(facts.expectedSeatedBookingCount)} attendues pour atteindre ${facts.activationSeatedBookingThreshold} au jour ${facts.activationWindowDays}`,
+        action:
+          "Trouver les réservations honorées qui manquent : ouvrir des créneaux le week-end, compléter le profil",
+      }),
+      provisionalActivationLost: (
+        facts: ProvisionalActivationLostFacts,
+      ): ReasonText => ({
+        explanation: `Retombé à ${format.count(facts.seatedBookingCount, nouns.seatedBooking)}, sous ${facts.activationSeatedBookingThreshold}, après ${format.count(facts.lateNoShowCount, nouns.lateNoShow)}`,
+        action:
+          "Demander comment les no-shows sont gérés : rappels, confirmations, politique d'acompte",
+      }),
+      noWeekendSlotsOpen: {
+        explanation: "Aucun créneau ouvert le week-end",
+        action: "Demander d'ouvrir le vendredi soir et le week-end",
+      } satisfies ReasonText,
+      noMenu: {
+        explanation: "Aucun menu publié",
+        action: "Demander le menu, avec les prix",
+      } satisfies ReasonText,
+      noPhotos: {
+        explanation: "Aucune photo sur le profil",
+        action: "Demander des photos de la salle et de quelques plats",
+      } satisfies ReasonText,
+    },
+    portfolio: {
+      loading: "Chargement du portefeuille",
+      loadError: "Le portefeuille n'a pas pu être chargé",
+      searchLabel: "Rechercher un restaurant",
+      searchPlaceholder: "Rechercher un restaurant ou une ville",
+      noMatchTitle: "Aucun restaurant trouvé",
+      noMatchBody: "Aucun restaurant ne correspond à cette recherche.",
+      restaurantCount: (count: number) => format.count(count, nouns.restaurant),
+      groups: {
+        all: "Tous",
+        not_activated: "Non activés",
+        activated: "Activés",
+        churned: "Résiliés",
+      },
+      columns: {
+        restaurant: "Restaurant",
+        city: "Ville",
+        liveSince: "En ligne depuis le",
+        seatedBookings: "Réservations honorées",
+        activation: "Activation",
+      },
+    },
+  };
+};
+
+export type Messages = ReturnType<typeof createFrench>;

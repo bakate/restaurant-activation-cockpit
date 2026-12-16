@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Alert, Text } from "@workspace/ui/core";
 
 import { graphql } from "../../generated/graphql";
-import { formatDay } from "../../shared/format";
 import { executeGraphQL } from "../../shared/graphql-client";
+import { useI18n } from "../../shared/i18n/i18n";
 import type { Persona } from "../personas/persona";
 
 const dataFreshnessDocument = graphql(`
@@ -16,16 +16,10 @@ const dataFreshnessDocument = graphql(`
   }
 `);
 
-const formatInstant = (instant: string): string =>
-  new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Europe/Paris",
-  }).format(new Date(instant));
-
 // The date of the data on every view, and a banner past 36 hours: a restaurant may already have
 // fixed what a reason says.
 export const DataFreshness = ({ persona }: { readonly persona: Persona }) => {
+  const { t } = useI18n();
   const freshness = useQuery({
     queryKey: ["data-freshness", persona.id],
     queryFn: () =>
@@ -43,21 +37,17 @@ export const DataFreshness = ({ persona }: { readonly persona: Persona }) => {
 
   if (dataFreshness === null) {
     return (
-      <Alert color="warning" title="No data yet">
-        The nightly batch has not synced the cockpit yet.
+      <Alert color="warning" title={t.dataFreshness.noDataTitle}>
+        {t.dataFreshness.noDataBody}
       </Alert>
     );
   }
 
-  const description = `Data of ${
-    dataFreshness.asOfDay === null
-      ? "an empty sync"
-      : formatDay(dataFreshness.asOfDay)
-  }, synced ${formatInstant(dataFreshness.syncedAt)} (Paris).`;
+  const description = t.dataFreshness.description(dataFreshness);
 
   return dataFreshness.isStale ? (
-    <Alert color="warning" title="The data is more than 36 hours old">
-      {description} A restaurant may already have fixed what its reasons say.
+    <Alert color="warning" title={t.dataFreshness.staleTitle}>
+      {description} {t.dataFreshness.staleBody}
     </Alert>
   ) : (
     <Text size="sm" c="dimmed">

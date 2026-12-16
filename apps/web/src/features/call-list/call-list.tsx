@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  Alert,
   Badge,
   Card,
   Grid,
@@ -17,6 +16,7 @@ import {
   type Icon,
   IconCalendarEvent,
   IconCalendarWeek,
+  IconCircleCheck,
   IconClock,
   IconMapPin,
   IconPhoto,
@@ -26,12 +26,13 @@ import type { ReactNode } from "react";
 
 import { graphql } from "../../generated/graphql";
 import type { CallListQuery } from "../../generated/graphql/graphql";
-import { formatCount } from "../../shared/format";
+import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
 import { executeGraphQL } from "../../shared/graphql-client";
+import { useI18n } from "../../shared/i18n/i18n";
 import { ProvisionalBadge } from "../activation/activation-state-badge";
 import type { Persona } from "../personas/persona";
 import { isCommitmentEndingSoon } from "./commitment";
-import { isExplanationShown, reasonIconOf } from "./reasons";
+import { describeReason } from "./reasons";
 import {
   describeSimilarRestaurants,
   type MedianKey,
@@ -52,10 +53,23 @@ const callListDocument = graphql(`
         isActivationProvisional
       }
       reasons {
+        __typename
         code
         weight
         explanation
         action
+        ... on BookingPaceBelowTrajectoryReason {
+          seatedBookingCount
+          expectedSeatedBookingCount
+          daysIntoWindow
+          activationSeatedBookingThreshold
+          activationWindowDays
+        }
+        ... on ProvisionalActivationLostReason {
+          seatedBookingCount
+          lateNoShowCount
+          activationSeatedBookingThreshold
+        }
       }
       similarRestaurants {
         __typename
@@ -101,6 +115,7 @@ const IconText = ({
 // Every entry is at risk, so the score stays neutral: the order already says who comes first.
 // The colour goes to what differs between entries and asks for action: the commitment deadline.
 const CallListCardHeader = ({ entry }: { readonly entry: CallListEntry }) => {
+  const { t } = useI18n();
   const { restaurant } = entry;
 
   return (
@@ -112,17 +127,10 @@ const CallListCardHeader = ({ entry }: { readonly entry: CallListEntry }) => {
         <Group gap="md" c="dimmed">
           <IconText icon={IconMapPin}>{restaurant.city}</IconText>
           <IconText icon={IconCalendarEvent}>
-            Live{" "}
-            {formatCount(restaurant.daysSinceLive, {
-              one: "day",
-              other: "days",
-            })}
+            {t.callList.liveFor(restaurant.daysSinceLive)}
           </IconText>
           <IconText icon={IconUsers}>
-            {formatCount(restaurant.seatedBookingCount, {
-              one: "seated booking",
-              other: "seated bookings",
-            })}
+            {t.callList.seatedBookings(restaurant.seatedBookingCount)}
           </IconText>
           {restaurant.isActivationProvisional ? <ProvisionalBadge /> : null}
         </Group>
@@ -137,66 +145,79 @@ const CallListCardHeader = ({ entry }: { readonly entry: CallListEntry }) => {
           }
           leftSection={<IconClock size={14} aria-hidden />}
         >
-          {formatCount(entry.daysLeftInCommitment, {
-            one: "day",
-            other: "days",
-          })}{" "}
-          left
+          {t.callList.daysLeft(entry.daysLeftInCommitment)}
         </Badge>
         <Badge size="lg" variant="outline" color="muted">
-          Score {entry.activationScore}
+          {t.callList.score(entry.activationScore)}
         </Badge>
       </Group>
     </Group>
   );
 };
 
-// What to say, with the reason's icon. An explanation that quotes figures stays on the card; the
-// others show on hover and to screen readers.
+// What to say, with the reason's icon, in the visitor's language. An explanation that quotes
+// figures stays on the card; the others show on hover and to screen readers.
 const CallListReasons = ({
   reasons,
 }: {
   readonly reasons: CallListEntry["reasons"];
-}) => (
-  <Stack gap="xs">
-    {reasons.map((reason) => {
-      const ReasonIcon = reasonIconOf(reason.code);
+}) => {
+  const { t } = useI18n();
 
-      return (
-        <Group key={reason.code} gap="sm" wrap="nowrap">
-          <Tooltip label={reason.explanation} withArrow>
-            <ThemeIcon color="muted" variant="light" size="md">
-              <ReasonIcon size={iconSize} aria-hidden />
-            </ThemeIcon>
-          </Tooltip>
-          <Stack gap={0} flex={1}>
-            <Text>
-              {reason.action}
-              {isExplanationShown(reason.code) ? null : (
-                <VisuallyHidden>. Why: {reason.explanation}</VisuallyHidden>
-              )}
-            </Text>
-            {isExplanationShown(reason.code) ? (
-              <Text size="sm" c="dimmed">
-                {reason.explanation}
+  return (
+    <Stack gap="xs">
+      {reasons.map((reason) => {
+        const {
+          icon: ReasonIcon,
+          action,
+          explanation,
+          showsExplanation,
+        } = describeReason(reason, t);
+
+        return (
+          <Group key={reason.code} gap="sm" wrap="nowrap">
+            <Tooltip label={explanation} withArrow>
+              <ThemeIcon color="muted" variant="light" size="md">
+                <ReasonIcon size={iconSize} aria-hidden />
+              </ThemeIcon>
+            </Tooltip>
+            <Stack gap={0} flex={1}>
+              <Text>
+                {action}
+                {showsExplanation ? null : (
+                  <VisuallyHidden>
+                    {". "}
+                    {t.callList.why}
+                    {explanation}
+                  </VisuallyHidden>
+                )}
               </Text>
-            ) : null}
-          </Stack>
-          <Text size="sm" c="dimmed">
-            +{reason.weight}
-          </Text>
-        </Group>
-      );
-    })}
-  </Stack>
-);
+              {showsExplanation ? (
+                <Text size="sm" c="dimmed">
+                  {explanation}
+                </Text>
+              ) : null}
+            </Stack>
+            <Text size="sm" c="dimmed">
+              +{reason.weight}
+            </Text>
+          </Group>
+        );
+      })}
+    </Stack>
+  );
+};
 
 const SimilarRestaurantsComparison = ({
   similarRestaurants,
 }: {
   readonly similarRestaurants: CallListEntry["similarRestaurants"];
 }) => {
-  const { caption, medians } = describeSimilarRestaurants(similarRestaurants);
+  const { t } = useI18n();
+  const { caption, medians } = describeSimilarRestaurants(
+    similarRestaurants,
+    t,
+  );
 
   return (
     <Stack gap="xs">
@@ -205,10 +226,7 @@ const SimilarRestaurantsComparison = ({
       </Text>
       {medians.map((median) => (
         <IconText key={median.key} icon={medianIcons[median.key]}>
-          <Text span fw={600}>
-            {median.value}
-          </Text>{" "}
-          {median.label}
+          {median.text}
         </IconText>
       ))}
     </Stack>
@@ -241,8 +259,8 @@ export const useCallList = (persona: Persona) =>
   });
 
 // The shape of a card, so the list does not jump when it arrives.
-const CallListSkeleton = () => (
-  <Stack gap="md" aria-busy aria-label="Loading the call list">
+const CallListSkeleton = ({ label }: { readonly label: string }) => (
+  <Stack gap="md" aria-busy aria-label={label}>
     {[1, 2, 3].map((placeholder) => (
       <Card key={placeholder}>
         <Stack gap="sm">
@@ -259,23 +277,30 @@ const CallListSkeleton = () => (
 
 // The account manager's at-risk restaurants in call order, every one of them. The tab says how many.
 export const CallList = ({ persona }: { readonly persona: Persona }) => {
+  const { t } = useI18n();
   const callList = useCallList(persona);
 
   if (callList.isPending) {
-    return <CallListSkeleton />;
+    return <CallListSkeleton label={t.callList.loading} />;
   }
   if (callList.isError) {
     return (
-      <Alert color="danger" title="The call list could not be loaded">
-        {callList.error.message}
-      </Alert>
+      <LoadFailure
+        title={t.callList.loadError}
+        error={callList.error}
+        onRetry={() => void callList.refetch()}
+      />
     );
   }
 
   const entries = callList.data.callList;
 
   return entries.length === 0 ? (
-    <Text c="dimmed">No restaurant of your portfolio is at risk.</Text>
+    <EmptyMessage
+      icon={IconCircleCheck}
+      title={t.callList.emptyTitle}
+      description={t.callList.emptyBody}
+    />
   ) : (
     <Stack gap="md">
       {entries.map((entry) => (

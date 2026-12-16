@@ -1,5 +1,6 @@
 import "reflect-metadata";
 
+import { ConfigService } from "@nestjs/config";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
 import {
@@ -20,6 +21,7 @@ import request from "supertest";
 import { vi } from "vitest";
 
 import { configureApp } from "#src/app.setup";
+import { validateAppConfig } from "#src/config/app.config";
 import { AppModule } from "#src/modules/app.module";
 import { CLOCK } from "#src/shared/application/ports/clock";
 import { createTestClock } from "#src/shared/application/testing/test-clock";
@@ -51,8 +53,11 @@ const unreachableDatabaseUrl = "postgres://app:app@127.0.0.1:1/app";
 
 export const createSystemUnderTest = async ({
   database = "configured",
+  environment = "test",
 }: {
   readonly database?: "configured" | "unreachable";
+  // Production turns off what only development needs, such as introspection.
+  readonly environment?: "test" | "production";
 } = {}) => {
   // Injected like the system clock: a test sets the instant ingestion receives its records at.
   const clock = createTestClock({
@@ -61,6 +66,15 @@ export const createSystemUnderTest = async ({
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CLOCK)
     .useValue(clock);
+
+  if (environment === "production") {
+    builder.overrideProvider(ConfigService).useValue(
+      new ConfigService({
+        ...validateAppConfig(process.env),
+        NODE_ENV: "production",
+      }),
+    );
+  }
 
   if (database === "unreachable") {
     builder.overrideProvider(DATABASE_POOL).useValue(

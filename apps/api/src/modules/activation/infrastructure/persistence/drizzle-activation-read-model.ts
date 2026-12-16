@@ -19,6 +19,8 @@ import {
 import { readLastSync } from "#src/modules/reverse-etl/infrastructure/persistence/sync-cockpit";
 import type { Database } from "#src/shared/infrastructure/database/database.module";
 
+import { parseReasonFacts } from "./reason-facts";
+
 const restaurantColumns = {
   id: restaurantActivationsTable.restaurantId,
   name: restaurantActivationsTable.restaurantName,
@@ -102,18 +104,24 @@ export class DrizzleActivationReadModel implements ActivationReadModel {
       return [];
     }
 
-    return this.database
+    const rows = await this.database
       .select({
         restaurantId: activationScoreReasonsTable.restaurantId,
         code: activationScoreReasonsTable.reason,
         weight: activationScoreReasonsTable.weight,
         explanation: activationScoreReasonsTable.explanation,
         action: activationScoreReasonsTable.action,
+        facts: activationScoreReasonsTable.facts,
       })
       .from(activationScoreReasonsTable)
       .where(
         inArray(activationScoreReasonsTable.restaurantId, [...restaurantIds]),
       );
+
+    return rows.map(({ facts, ...reason }) => ({
+      ...reason,
+      facts: parseReasonFacts(reason.code, facts),
+    }));
   }
 
   async similarRestaurantsOf(

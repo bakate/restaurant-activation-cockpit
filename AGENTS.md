@@ -2,7 +2,7 @@
 
 `restaurant-activation-cockpit` is a portfolio project: an internal tool that tells account managers which newly live restaurants to call, why, and what to say. Start with `README.md` for the problem and the metrics.
 
-It is a Turborepo monorepo with pnpm workspaces and catalogs (`pnpm-workspace.yaml`), bootstrapped from [`bakate/turborepo-template`](https://github.com/bakate/turborepo-template). Root configs and `tooling/` follow the template; change them there first, not here. `apps/api` is a NestJS API (health checks, the REST ingestion module and the GraphQL read API), deployed on Render with a Neon database; `terraform/` provisions both. `apps/web` is the React cockpit, deployed on Netlify (`netlify.toml`), whose GraphQL types are generated from `apps/api/schema.gql`. `packages/ui` re-exports Mantine and Tabler icons and holds the cockpit's theme: components name an intent (`color="urgent"`), never a hue. `dbt/` is the dbt project that builds the `analytics` schema from `raw`; it is a uv project, not a pnpm workspace, and `uv run dbt build` tests it. The planned shape:
+It is a Turborepo monorepo with pnpm workspaces and catalogs (`pnpm-workspace.yaml`), bootstrapped from [`bakate/turborepo-template`](https://github.com/bakate/turborepo-template). Root configs and `tooling/` follow the template; change them there first, not here. `apps/api` is a NestJS API (health checks, the REST ingestion module and the GraphQL read API), deployed on Render with a Neon database; `terraform/` provisions both. `apps/web` is the React cockpit, deployed on Netlify (`netlify.toml`), whose GraphQL types are generated from `apps/api/schema.gql`. `packages/ui` re-exports Mantine and Tabler icons and holds the cockpit's theme: components name an intent (`color="urgent"`), never a hue. The cockpit speaks French by default and English on demand: every word it shows comes from the typed catalogs of `apps/web/src/shared/i18n` (ADR 0006), and a test fails on copy written in a component. `dbt/` is the dbt project that builds the `analytics` schema from `raw`; it is a uv project, not a pnpm workspace, and `uv run dbt build` tests it. The planned shape:
 
 ```text
 deterministic generator (simulate-day)
@@ -52,6 +52,16 @@ Follow the conventions of the template and of `b2b-order-platform`, the referenc
 - prefer descriptive names; keep functions small and focused
 
 Biome formats and lints the code; there is no Prettier or ESLint. Run `pnpm check` after a change; lint-staged runs Biome on staged files at commit.
+
+## Tests
+
+Tests describe behaviour, never construction: a reviewer reads each one as a scenario of the spec.
+
+- Name each test `Given …, when …, then …`, in the glossary's terms.
+- Test through a public interface: the GraphQL or REST API in e2e, a module's exported function, a component as a visitor sees it (`getByRole`, `getByText` in jsdom). Never assert a configuration value, an internal flag, a private classification or a log call.
+- A test that breaks when the implementation changes and the behaviour does not is testing construction: rewrite it against what a caller observes.
+- Prefer a real dependency (the test database, `fetch` stubbed at the network edge) to a mock of our own code.
+- One exception, named as such: `no-hard-coded-copy.test.ts` is a guardrail on the source, not a behaviour; it keeps every visible word in the catalogs (ADR 0006).
 
 ## Agent skills
 

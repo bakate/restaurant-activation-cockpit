@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import {
-  Alert,
   Button,
   Card,
   Group,
@@ -11,9 +10,10 @@ import {
 } from "@workspace/ui/core";
 
 import { graphql } from "../../generated/graphql";
-import type { PersonaRole } from "../../generated/graphql/graphql";
+import { LoadFailure } from "../../shared/feedback/feedback";
 import { executeGraphQL } from "../../shared/graphql-client";
-import { type Persona, roleLabels } from "./persona";
+import { useI18n } from "../../shared/i18n/i18n";
+import { type Persona, personaRoles } from "./persona";
 
 const personasDocument = graphql(`
   query Personas {
@@ -25,14 +25,13 @@ const personasDocument = graphql(`
   }
 `);
 
-const roles = Object.keys(roleLabels) as Array<PersonaRole>;
-
 // The demo login: one click on a persona, no password. The API still enforces its role.
 export const PersonaPicker = ({
   onPick,
 }: {
   readonly onPick: (persona: Persona) => void;
 }) => {
+  const { t } = useI18n();
   const personas = useQuery({
     queryKey: ["personas"],
     queryFn: () => executeGraphQL({ document: personasDocument }),
@@ -41,23 +40,22 @@ export const PersonaPicker = ({
   return (
     <Stack gap="lg">
       <Stack gap={4}>
-        <Title order={1}>Activation cockpit</Title>
-        <Text c="dimmed">
-          Pick a persona to see the cockpit as they do. Tablée, its people and
-          its restaurants are fictional.
-        </Text>
+        <Title order={1}>{t.personas.title}</Title>
+        <Text c="dimmed">{t.personas.intro}</Text>
       </Stack>
       {personas.isPending ? <Loader /> : null}
       {personas.isError ? (
-        <Alert color="danger" title="The personas could not be loaded">
-          {personas.error.message}
-        </Alert>
+        <LoadFailure
+          title={t.personas.loadError}
+          error={personas.error}
+          onRetry={() => void personas.refetch()}
+        />
       ) : null}
       {personas.data
-        ? roles.map((role) => (
+        ? personaRoles.map((role) => (
             <Card key={role} withBorder>
               <Stack gap="xs">
-                <Text fw={600}>{roleLabels[role].other}</Text>
+                <Text fw={600}>{t.personas.roles[role].other}</Text>
                 <Group gap="xs">
                   {personas.data.personas
                     .filter((persona) => persona.role === role)

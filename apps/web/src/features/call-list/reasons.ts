@@ -3,35 +3,69 @@ import {
   IconAlertCircle,
   IconCalendarOff,
   IconHourglassLow,
-  IconPhoneOff,
   IconPhotoOff,
   IconToolsKitchen2,
   IconTrendingDown,
 } from "@workspace/ui/icons";
 
-// The reasons of the activation_score_reason_catalog mart (dbt_project.yml).
-const reasonIcons = {
-  booking_pace_below_trajectory: IconTrendingDown,
-  provisional_activation_lost: IconHourglassLow,
-  no_weekend_slots_open: IconCalendarOff,
-  no_menu: IconToolsKitchen2,
-  no_photos: IconPhotoOff,
-  no_follow_up_yet: IconPhoneOff,
-} as const satisfies Record<string, Icon>;
+import type { CallListQuery } from "../../generated/graphql/graphql";
+import type { Messages } from "../../shared/i18n/fr";
+import type { ReasonText } from "../../shared/i18n/reason-facts";
 
-type KnownReason = keyof typeof reasonIcons;
+export type CallListReason =
+  CallListQuery["callList"][number]["reasons"][number];
 
-const isKnownReason = (code: string): code is KnownReason =>
-  Object.hasOwn(reasonIcons, code);
+type ReasonTypename = CallListReason["__typename"];
 
-// A reason code is a string in the API: a new reason shows before the cockpit learns its icon.
-export const reasonIconOf = (code: string): Icon =>
-  isKnownReason(code) ? reasonIcons[code] : IconAlertCircle;
+// One entry per reason type of the API: a new type fails the build until it has its icon. Most
+// explanations repeat their action ("No photos on the profile"): a tooltip is enough. Those that
+// quote figures the account manager says on the phone stay in full, and so does dbt's text for a
+// reason the cockpit does not know.
+const reasonPresentations = {
+  BookingPaceBelowTrajectoryReason: {
+    icon: IconTrendingDown,
+    showsExplanation: true,
+  },
+  ProvisionalActivationLostReason: {
+    icon: IconHourglassLow,
+    showsExplanation: true,
+  },
+  NoWeekendSlotsOpenReason: { icon: IconCalendarOff, showsExplanation: false },
+  NoMenuReason: { icon: IconToolsKitchen2, showsExplanation: false },
+  NoPhotosReason: { icon: IconPhotoOff, showsExplanation: false },
+  OtherReason: { icon: IconAlertCircle, showsExplanation: true },
+} as const satisfies Record<
+  ReasonTypename,
+  { readonly icon: Icon; readonly showsExplanation: boolean }
+>;
 
-// Most explanations repeat their action ("No photos on the profile"): a tooltip is enough. These
-// quote numbers the account manager says on the phone, so they stay in full on the card.
-const reasonsWithFiguresInTheirExplanation: ReadonlySet<string> =
-  new Set<KnownReason>(["booking_pace_below_trajectory"]);
+// Each type has its own facts: the words differ in what they quote, not only in wording.
+const reasonTextOf = (reason: CallListReason, t: Messages): ReasonText => {
+  switch (reason.__typename) {
+    case "BookingPaceBelowTrajectoryReason":
+      return t.reasons.bookingPaceBelowTrajectory(reason);
+    case "ProvisionalActivationLostReason":
+      return t.reasons.provisionalActivationLost(reason);
+    case "NoWeekendSlotsOpenReason":
+      return t.reasons.noWeekendSlotsOpen;
+    case "NoMenuReason":
+      return t.reasons.noMenu;
+    case "NoPhotosReason":
+      return t.reasons.noPhotos;
+    case "OtherReason":
+      return { explanation: reason.explanation, action: reason.action };
+  }
+};
 
-export const isExplanationShown = (code: string): boolean =>
-  reasonsWithFiguresInTheirExplanation.has(code);
+export type ReasonDescription = ReasonText & {
+  readonly icon: Icon;
+  readonly showsExplanation: boolean;
+};
+
+export const describeReason = (
+  reason: CallListReason,
+  t: Messages,
+): ReasonDescription => ({
+  ...reasonPresentations[reason.__typename],
+  ...reasonTextOf(reason, t),
+});

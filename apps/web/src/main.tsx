@@ -6,6 +6,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { App } from "./app";
+import { ErrorBoundary } from "./shared/feedback/error-boundary";
+import { AppCrash } from "./shared/feedback/feedback";
+import { I18nProvider } from "./shared/i18n/i18n";
 
 // The data changes once a night: a view fetched once stays fresh for the visit.
 const queryClient = new QueryClient({
@@ -27,7 +30,12 @@ if (rootElement === null) {
           cssVariablesResolver={cssVariablesResolver}
           defaultColorScheme="auto"
         >
-          <App />
+          <I18nProvider>
+            {/* The last net: a crash outside a view replaces the cockpit, not the page with white. */}
+            <ErrorBoundary fallback={() => <AppCrash />}>
+              <App />
+            </ErrorBoundary>
+          </I18nProvider>
         </MantineProvider>
       </QueryClientProvider>
     </StrictMode>,

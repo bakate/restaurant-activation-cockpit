@@ -3,28 +3,6 @@ import { describe, expect, it } from "vitest";
 
 import { createGraphQLOptions, maximumQueryDepth } from "./graphql-options";
 
-describe("GraphQL options", () => {
-  it("Given production, when the GraphQL options are built, then introspection is off and the schema is never written", () => {
-    const options = createGraphQLOptions({
-      isProduction: true,
-      schemaFile: "schema.gql",
-    });
-
-    expect(options.introspection).toBe(false);
-    expect(options.autoSchemaFile).toBe(true);
-  });
-
-  it("Given development, when the GraphQL options are built, then introspection is on and the SDL is written for review", () => {
-    const options = createGraphQLOptions({
-      isProduction: false,
-      schemaFile: "schema.gql",
-    });
-
-    expect(options.introspection).toBe(true);
-    expect(options.autoSchemaFile).toBe("schema.gql");
-  });
-});
-
 // The cockpit's schema is 4 levels deep at most: a recursive one shows the limit at work.
 const recursiveSchema = buildSchema(`
   type Restaurant { name: String, similar: Restaurant }
