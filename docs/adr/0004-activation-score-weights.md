@@ -19,7 +19,7 @@ The weights, the at-risk threshold, the commitment and the minimum of similar re
 
 ## Follow-ups belong to the API
 
-dbt computes every reason that depends on ingested data, as of the previous evening. The "no follow-up yet" reason depends on follow-ups the cockpit records itself: the API adds it when the call list is read, with the weight and action the reason catalog gives it, synced by the reverse ETL like every mart. The weight still comes from the settings file, but the API never parses a dbt file. A follow-up then changes the order at once, and the rule lives in one place. The score dbt computes ignores follow-ups, and so does the at-risk rule: a follow-up reorders the call list, it never takes a restaurant off it.
+dbt computes every reason that depends on ingested data, as of the previous evening. The "no follow-up yet" reason depends on follow-ups the cockpit records itself: the API adds it when the call list is read, with the weight and action the reason catalog gives it, copied to the cockpit schema by the reverse ETL. The weight still comes from the settings file, but the API never parses a dbt file. A follow-up then changes the order at once, and the rule lives in one place. The score dbt computes ignores follow-ups, and so does the at-risk rule: a follow-up reorders the call list, it never takes a restaurant off it.
 
 ## Similar restaurants
 
