@@ -29,9 +29,36 @@ resource "render_web_service" "api" {
     }
   }
 
-  # Without a Mistral key, the API drafts with its deterministic writer.
-  env_vars = merge(
-    { DATABASE_URL = { value = local.database_url } },
-    var.mistral_api_key == "" ? {} : { MISTRAL_API_KEY = { value = var.mistral_api_key } },
-  )
+  env_vars = {
+    DATABASE_URL = { value = local.database_url }
+  }
+
+  # The provider (1.9.2) cannot update a free-plan service (see the environment group below), and
+  # it now marks env_vars as sensitive, which Terraform plans as an update of an unchanged value.
+  # Ignored until render-oss/terraform-provider-render#80 is fixed: a new DATABASE_URL then needs
+  # to be set in Render's dashboard by hand.
+  lifecycle {
+    ignore_changes = [env_vars]
+  }
+}
+
+# The Mistral key reaches the API through an environment group, not env_vars above: the provider
+# (1.9.2) cannot update a free-plan service, it sends maintenance_mode, which Render refuses
+# (render-oss/terraform-provider-render#80). A group and its link change without touching the
+# service. Without a key, there is no group and the API drafts with its deterministic writer.
+resource "render_env_group" "drafts" {
+  count = var.mistral_api_key == "" ? 0 : 1
+
+  name = "${var.project_name}-drafts"
+
+  env_vars = {
+    MISTRAL_API_KEY = { value = var.mistral_api_key }
+  }
+}
+
+resource "render_env_group_link" "drafts" {
+  count = var.mistral_api_key == "" ? 0 : 1
+
+  env_group_id = render_env_group.drafts[0].id
+  service_ids  = [render_web_service.api.id]
 }
