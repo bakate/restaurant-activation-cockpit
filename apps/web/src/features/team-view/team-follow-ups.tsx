@@ -13,7 +13,6 @@ import {
   Title,
 } from "@workspace/ui/core";
 import {
-  type Icon,
   IconAlertTriangle,
   IconBellRinging,
   IconChevronRight,
@@ -24,6 +23,7 @@ import { useState } from "react";
 
 import { graphql } from "../../generated/graphql";
 import { LoadFailure } from "../../shared/feedback/feedback";
+import { Figure } from "../../shared/figure/figure";
 import { executeGraphQL } from "../../shared/graphql-client";
 import { useI18n } from "../../shared/i18n/i18n";
 import type { Persona } from "../personas/persona";
@@ -63,34 +63,6 @@ type Teams = NonNullable<ReturnType<typeof useTeams>["data"]>["teams"];
 
 type AccountManagerFollowUps = Teams[number]["accountManagers"][number];
 
-// An overdue figure above zero stands out: it is the one the team lead acts on.
-const Stat = ({
-  label,
-  icon: StatIcon,
-  value,
-  isUrgent = false,
-}: {
-  readonly label: string;
-  readonly icon: Icon;
-  readonly value: number;
-  readonly isUrgent?: boolean;
-}) => (
-  <Stack gap={2}>
-    <Group gap={4} wrap="nowrap" c="dimmed">
-      <StatIcon size={14} aria-hidden />
-      <Text size="xs">{label}</Text>
-    </Group>
-    <Text
-      size="xl"
-      fw={700}
-      c={isUrgent ? "urgent" : "bright"}
-      style={{ fontVariantNumeric: "tabular-nums" }}
-    >
-      {value}
-    </Text>
-  </Stack>
-);
-
 // One account manager at a glance: their call list, the share followed up within 7 days, and
 // the way into their overdue restaurants.
 const AccountManagerCard = ({
@@ -105,7 +77,7 @@ const AccountManagerCard = ({
   readonly followUps: AccountManagerFollowUps;
   readonly onOpen: (accountManager: OpenedAccountManager) => void;
 }) => {
-  const { t } = useI18n();
+  const { t, format } = useI18n();
   const followedUpRate =
     atRiskRestaurantCount === 0
       ? undefined
@@ -120,21 +92,25 @@ const AccountManagerCard = ({
           <Text fw={600}>{accountManager.name}</Text>
         </Group>
         <SimpleGrid cols={3} spacing="xs">
-          <Stat
+          <Figure
             label={t.teamView.stats.atRisk}
             icon={IconAlertTriangle}
             value={atRiskRestaurantCount}
+            format={format.number}
           />
-          <Stat
+          <Figure
             label={t.teamView.stats.followedUp}
             icon={IconPhoneCheck}
             value={followedUpWithin7DaysCount}
+            format={format.number}
           />
-          <Stat
+          {/* An overdue figure above zero stands out: it is the one the team lead acts on. */}
+          <Figure
             label={t.teamView.stats.overdue}
             icon={IconBellRinging}
             value={overdueRestaurantCount}
-            isUrgent={overdueRestaurantCount > 0}
+            format={format.number}
+            color={overdueRestaurantCount > 0 ? "urgent" : "bright"}
           />
         </SimpleGrid>
         {followedUpRate === undefined ? (

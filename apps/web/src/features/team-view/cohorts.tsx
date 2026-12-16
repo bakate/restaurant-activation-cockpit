@@ -12,6 +12,7 @@ import { IconCalendarOff, IconHourglass } from "@workspace/ui/icons";
 
 import { graphql } from "../../generated/graphql";
 import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
+import { Figure, type FigureChange } from "../../shared/figure/figure";
 import { executeGraphQL } from "../../shared/graphql-client";
 import { useI18n } from "../../shared/i18n/i18n";
 import type { Persona } from "../personas/persona";
@@ -36,6 +37,27 @@ const cohortsDocument = graphql(`
     }
   }
 `);
+
+type Cohort = NonNullable<
+  ReturnType<typeof useCohorts>["data"]
+>["cohorts"][number];
+
+// The north star's target is "up, month over month": each cohort against the one before it. A
+// provisional rate can still move a lot (a cohort just opened is far below day 37): a change is
+// shown only between two final rates.
+const activationRateChangeOf = (
+  cohort: Cohort,
+  previousCohort: Cohort | undefined,
+  formatChange: FigureChange["format"],
+): FigureChange | undefined =>
+  previousCohort === undefined ||
+  cohort.isProvisional ||
+  previousCohort.isProvisional
+    ? undefined
+    : {
+        value: cohort.activationRate - previousCohort.activationRate,
+        format: formatChange,
+      };
 
 export const useCohorts = (persona: Persona) =>
   useQuery({
@@ -92,7 +114,7 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
       <Text size="sm" c="dimmed">
         {t.cohorts.intro}
       </Text>
-      <Table.ScrollContainer minWidth={760}>
+      <Table.ScrollContainer minWidth={900}>
         <Table verticalSpacing="sm" highlightOnHover>
           <Table.Thead>
             <Table.Tr>
@@ -107,21 +129,36 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
               <Table.Th>{t.cohorts.columns.validation}</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
-            {cohorts.data.cohorts.map(
-              ({
+          {/* A figure and its unit stay on one line: the table scrolls instead. */}
+          <Table.Tbody style={{ whiteSpace: "nowrap" }}>
+            {/* The latest cohort first: the previous cohort of each is the next row. */}
+            {cohorts.data.cohorts.map((cohort, index, allCohorts) => {
+              const {
                 cohortMonth,
                 liveRestaurantCount,
                 activationRate,
                 isProvisional,
                 thresholdValidation: validation,
-              }) => (
+              } = cohort;
+
+              return (
                 <Table.Tr key={cohortMonth}>
                   <Table.Td fw={500}>{format.month(cohortMonth)}</Table.Td>
                   <Table.Td ta="right">{liveRestaurantCount}</Table.Td>
                   <Table.Td>
-                    <Group gap={6} wrap="nowrap">
-                      <Text fw={600}>{format.percent(activationRate)}</Text>
+                    <Group gap="sm" wrap="nowrap">
+                      <Figure
+                        label={t.cohorts.columns.activationRate}
+                        isLabelHidden
+                        size="sm"
+                        value={activationRate}
+                        format={format.percent}
+                        change={activationRateChangeOf(
+                          cohort,
+                          allCohorts[index + 1],
+                          t.cohorts.activationRateChange,
+                        )}
+                      />
                       {isProvisional ? (
                         <Tooltip label={t.cohorts.provisionalHint} withArrow>
                           <Badge
@@ -170,8 +207,8 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
                     </Tooltip>
                   </Table.Td>
                 </Table.Tr>
-              ),
-            )}
+              );
+            })}
           </Table.Tbody>
         </Table>
       </Table.ScrollContainer>

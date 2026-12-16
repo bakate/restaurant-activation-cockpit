@@ -20,6 +20,9 @@ export const createEnglish = (format: Format): Messages => {
   const typeLabels = { CALL: "Call", EMAIL: "Email" };
   const outcomeLabels = { REACHED: "Reached", NOT_REACHED: "Not reached" };
 
+  const signedPoints = (change: number) =>
+    `${change > 0 ? "+" : ""}${format.number(change * 100)} pts`;
+
   return {
     nouns,
     localeNames: { fr: "Français", en: "English" },
@@ -181,6 +184,9 @@ export const createEnglish = (format: Format): Messages => {
         activation: "Activation",
       },
     },
+    figures: {
+      change: { increase: "up", decrease: "down", neutral: "unchanged" },
+    },
     teamView: {
       loading: "Loading the team",
       loadError: "The team could not be loaded",
@@ -239,7 +245,8 @@ export const createEnglish = (format: Format): Messages => {
       noRate: "–",
       churnRate: (rate, churnedCount, count) =>
         `${format.percent(rate)} (${format.number(churnedCount)}/${format.number(count)})`,
-      gap: (gap) => `${gap > 0 ? "+" : ""}${format.number(gap * 100)} pts`,
+      gap: signedPoints,
+      activationRateChange: signedPoints,
       validation: { final: "Final", inProgress: "In progress" },
       validationHint:
         "Final once every activation is and the 6 months of each restaurant have passed",

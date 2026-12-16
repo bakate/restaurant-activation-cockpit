@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
+import { LocalePicker } from "../../shared/i18n/locale-picker";
 import {
   answerRequestsWith,
   graphQLAnswer,
@@ -93,7 +93,17 @@ describe("Team follow-ups", () => {
     });
     // Her own team: her name is already in the cockpit's header.
     expect(screen.queryByText("Équipe de Claire Dubois")).toBeNull();
-    expect(within(camilleCard).getByText("4")).toBeDefined();
+    // Each figure is a group named by its label: a screen reader announces both together.
+    expect(
+      within(
+        within(camilleCard).getByRole("group", { name: "À risque" }),
+      ).getByText("4"),
+    ).toBeDefined();
+    expect(
+      within(
+        within(camilleCard).getByRole("group", { name: "En retard" }),
+      ).getByText("1"),
+    ).toBeDefined();
     expect(
       within(camilleCard).getByText("75 % relancés sous 7 jours"),
     ).toBeDefined();
@@ -229,6 +239,38 @@ const cohortsAnswer = graphQLAnswer({
           isFinal: true,
         },
       },
+      {
+        cohortMonth: "2026-07-01",
+        liveRestaurantCount: 190,
+        activationRate: 0.6,
+        isProvisional: false,
+        thresholdValidation: {
+          activatedCount: 114,
+          activatedChurnedCount: 12,
+          activatedChurnRate: 0.1053,
+          notActivatedCount: 76,
+          notActivatedChurnedCount: 26,
+          notActivatedChurnRate: 0.3421,
+          churnRateGap: 0.2368,
+          isFinal: true,
+        },
+      },
+      {
+        cohortMonth: "2026-06-01",
+        liveRestaurantCount: 170,
+        activationRate: 0.55,
+        isProvisional: false,
+        thresholdValidation: {
+          activatedCount: 130,
+          activatedChurnedCount: 13,
+          activatedChurnRate: 0.1,
+          notActivatedCount: 70,
+          notActivatedChurnedCount: 25,
+          notActivatedChurnRate: 0.3571,
+          churnRateGap: 0.2571,
+          isFinal: true,
+        },
+      },
     ],
   },
 });
@@ -267,5 +309,65 @@ describe("Cohorts", () => {
     expect(within(february).getByText("En cours")).toBeDefined();
     // No activated restaurant yet: no churn rate to compare.
     expect(within(february).getAllByText("–")).toHaveLength(2);
+  });
+
+  it("Given a finished cohort after another, when the cohorts open, then its activation rate shows its change from the previous cohort", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const august = await rowOf("août 2026");
+    const rate = within(august).getByRole("group", {
+      name: "Taux d'activation à J37",
+    });
+    expect(within(rate).getByText("65 %")).toBeDefined();
+    expect(within(rate).getByText("+5 pts")).toBeDefined();
+    expect(within(rate).getByText("en hausse")).toBeDefined();
+  });
+
+  it("Given the current cohort, when the cohorts open, then its provisional rate shows no change from the previous cohort yet", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const february = await rowOf("février 2027");
+    const rate = within(february).getByRole("group", {
+      name: "Taux d'activation à J37",
+    });
+    expect(within(rate).getByText("50 %")).toBeDefined();
+    expect(within(rate).queryByText(/pts$/)).toBeNull();
+  });
+
+  it("Given the first cohort, when the cohorts open, then its activation rate has no change to show", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const june = await rowOf("juin 2026");
+    const rate = within(june).getByRole("group", {
+      name: "Taux d'activation à J37",
+    });
+    expect(within(rate).getByText("55 %")).toBeDefined();
+    expect(within(rate).queryByText(/pts$/)).toBeNull();
+  });
+
+  it("Given a visitor reading English, when the cohorts open, then a change and its screen-reader words are in English", async () => {
+    answerRequestsWith(cohortsAnswer);
+    renderView(
+      <>
+        <LocalePicker />
+        <Cohorts persona={claire} />
+      </>,
+    );
+    await rowOf("août 2026");
+
+    fireEvent.click(screen.getByRole("radio", { name: "EN" }));
+
+    const august = await rowOf("August 2026");
+    const rate = within(august).getByRole("group", {
+      name: "Activation rate at day 37",
+    });
+    expect(within(rate).getByText("65%")).toBeDefined();
+    expect(within(rate).getByText("up")).toBeDefined();
   });
 });

@@ -29,9 +29,9 @@ catalog:
 
 catalogs:
   mantine9:
-    "@mantine/core": 9.4.1
-    "@mantine/hooks": 9.4.1
-    "@mantine/notifications": 9.4.1
+    "@mantine/core": 9.9.1
+    "@mantine/hooks": 9.9.1
+    "@mantine/notifications": 9.9.1
     "@tabler/icons-react": 3.59.0
   react19:
     react: 19.2.7
