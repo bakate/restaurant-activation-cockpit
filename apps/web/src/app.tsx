@@ -10,7 +10,14 @@ import {
   Text,
   Title,
 } from "@workspace/ui/core";
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
 import { CallList, useCallList } from "./features/call-list/call-list";
 import { DataFreshness } from "./features/data-freshness/data-freshness";
 import { useCurrentPersona } from "./features/personas/current-persona";
@@ -21,13 +28,17 @@ import {
 } from "./features/personas/persona";
 import { PersonaPicker } from "./features/personas/persona-picker";
 import { Portfolio, usePortfolio } from "./features/portfolio/portfolio";
-import { Cohorts } from "./features/team-view/cohorts";
 import { TeamFollowUps } from "./features/team-view/team-follow-ups";
 import type { PersonaRole } from "./generated/graphql/graphql";
 import { ErrorBoundary } from "./shared/feedback/error-boundary";
 import { LoadFailure, ViewCrash } from "./shared/feedback/feedback";
 import { useI18n } from "./shared/i18n/i18n";
 import { LocalePicker } from "./shared/i18n/locale-picker";
+
+// The cohorts carry the chart library: it loads when the tab opens, not with the cockpit.
+const Cohorts = lazy(async () => ({
+  default: (await import("./features/team-view/cohorts")).Cohorts,
+}));
 
 // A count once its view has loaded: both queries start with the page, so switching tabs is instant.
 const TabCount = ({ count }: { readonly count: number | undefined }) =>
@@ -90,7 +101,11 @@ const ManagerViews = ({ persona }: { readonly persona: Persona }) => {
       </Tabs.Panel>
       <Tabs.Panel value="cohorts" pt="md">
         <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
-          <Cohorts persona={persona} />
+          <Suspense
+            fallback={<Loader role="status" aria-label={t.cohorts.loading} />}
+          >
+            <Cohorts persona={persona} />
+          </Suspense>
         </ErrorBoundary>
       </Tabs.Panel>
     </Tabs>

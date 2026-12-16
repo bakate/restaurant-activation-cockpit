@@ -66,4 +66,9 @@ describe("Formats", () => {
     expect(french.month("2027-02-01")).toBe("février 2027");
     expect(english.month("2027-02-01")).toBe("February 2027");
   });
+
+  it("Given the first day of a cohort, when formatted short, then it reads as its abbreviated month, whatever the time zone", () => {
+    expect(french.shortMonth("2027-02-01")).toBe("févr. 2027");
+    expect(english.shortMonth("2027-02-01")).toBe("Feb 2027");
+  });
 });

@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  isInaccessible,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalePicker } from "../../shared/i18n/locale-picker";
 import {
   answerRequestsWith,
@@ -80,6 +86,7 @@ const requestBodyOf = (call: number) => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("Team follow-ups", () => {
@@ -276,7 +283,8 @@ const cohortsAnswer = graphQLAnswer({
 });
 
 const rowOf = async (month: string): Promise<HTMLElement> => {
-  const row = (await screen.findByText(month)).closest("tr");
+  const table = await screen.findByRole("table");
+  const row = (await within(table).findByText(month)).closest("tr");
   if (row === null) {
     throw new Error(`No row for ${month}.`);
   }
@@ -284,7 +292,28 @@ const rowOf = async (month: string): Promise<HTMLElement> => {
   return row;
 };
 
+// A visitor's pointer over the chart, from its left edge: Recharts shows the nearest cohort.
+const pointAt = (chart: HTMLElement, fromLeft: number): void => {
+  const plot = chart.querySelector(".recharts-wrapper");
+  if (plot === null) {
+    throw new Error("The chart is not drawn.");
+  }
+  fireEvent.mouseMove(plot, { clientX: fromLeft, clientY: 100 });
+};
+
+// The months the chart's axis reads, left to right.
+const chartMonthsOf = (chart: HTMLElement): Array<string> =>
+  within(chart)
+    .getAllByText(/ 20\d\d$/)
+    .map((tick) => tick.textContent ?? "");
+
 describe("Cohorts", () => {
+  // jsdom lays nothing out: the chart gets the size a browser would give it, or draws nothing.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(220);
+  });
+
   it("Given a finished cohort, when the cohorts open, then it shows its activation rate at day 37 and its final threshold validation", async () => {
     answerRequestsWith(cohortsAnswer);
 
@@ -349,6 +378,89 @@ describe("Cohorts", () => {
     });
     expect(within(rate).getByText("55 %")).toBeDefined();
     expect(within(rate).queryByText(/pts$/)).toBeNull();
+  });
+
+  it("Given the cohorts, when they open, then a chart of their activation rates, captioned for a screen reader, comes before the table", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37 de chaque cohorte, mois après mois/,
+    });
+    expect(within(chart).getByText("Taux définitif")).toBeDefined();
+    expect(within(chart).getByText("Taux provisoire")).toBeDefined();
+    expect(chart.compareDocumentPosition(screen.getByRole("table"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it("Given the cohorts, when a screen reader reads them, then it skips the chart and reads every figure in the table", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37/,
+    });
+    expect(isInaccessible(within(chart).getByText("Taux définitif"))).toBe(
+      true,
+    );
+    expect(within(await rowOf("août 2026")).getByText("65 %")).toBeDefined();
+  });
+
+  it("Given the last final cohort before a provisional one, when a visitor points at it on the chart, then the chart names its rate once, as final", async () => {
+    answerRequestsWith(cohortsAnswer);
+    renderView(<Cohorts persona={claire} />);
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37/,
+    });
+
+    // From the left, past June and July: August, where the dashed segment starts.
+    pointAt(chart, 560);
+
+    expect(await within(chart).findByText("65 %")).toBeDefined();
+    expect(within(chart).getAllByText("65 %")).toHaveLength(1);
+    // The legend names the provisional series; the tooltip does not.
+    expect(within(chart).getAllByText("Taux provisoire")).toHaveLength(1);
+  });
+
+  it("Given cohorts listed oldest first, when the chart draws them, then it still reads from the oldest month to the latest", async () => {
+    const { cohorts } = (await cohortsAnswer().json()).data;
+    answerRequestsWith(
+      graphQLAnswer({ data: { cohorts: cohorts.toReversed() } }),
+    );
+    renderView(<Cohorts persona={claire} />);
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37/,
+    });
+
+    expect(chartMonthsOf(chart)).toEqual([
+      "juin 2026",
+      "juil. 2026",
+      "août 2026",
+      "févr. 2027",
+    ]);
+  });
+
+  it("Given a visitor reading English, when the cohorts open, then the chart's caption and series are in English", async () => {
+    answerRequestsWith(cohortsAnswer);
+    renderView(
+      <>
+        <LocalePicker />
+        <Cohorts persona={claire} />
+      </>,
+    );
+    await rowOf("août 2026");
+
+    fireEvent.click(screen.getByRole("radio", { name: "EN" }));
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Activation rate at day 37 of each cohort, month over month/,
+    });
+    expect(within(chart).getByText("Final rate")).toBeDefined();
+    expect(within(chart).getByText("Provisional rate")).toBeDefined();
   });
 
   it("Given a visitor reading English, when the cohorts open, then a change and its screen-reader words are in English", async () => {

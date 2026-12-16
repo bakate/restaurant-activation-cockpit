@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./charts": "./src/charts.ts",
+    "./charts.css": "./src/charts.css",
     "./core": "./src/core.ts",
     "./hooks": "./src/hooks.ts",
     "./icons": "./src/icons.ts",
@@ -19,10 +21,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@mantine/charts": "catalog:mantine9",
     "@mantine/core": "catalog:mantine9",
     "@mantine/hooks": "catalog:mantine9",
     "@mantine/notifications": "catalog:mantine9",
-    "@tabler/icons-react": "catalog:mantine9"
+    "@tabler/icons-react": "catalog:mantine9",
+    "recharts": "catalog:mantine9"
   },
   "peerDependencies": {
     "react": "catalog:react19",

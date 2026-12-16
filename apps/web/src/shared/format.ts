@@ -16,6 +16,8 @@ export type Format = {
   readonly percent: (rate: number) => string;
   // The month of a cohort, from its first day ("2027-02-01"): "février 2027".
   readonly month: (firstDay: string) => string;
+  // The same month where room is short, on a chart's axis: "févr. 2027".
+  readonly shortMonth: (firstDay: string) => string;
 };
 
 export const createFormat = (locale: Locale): Format => {
@@ -37,6 +39,11 @@ export const createFormat = (locale: Locale): Format => {
     year: "numeric",
     timeZone: "UTC",
   });
+  const shortMonthFormat = new Intl.DateTimeFormat(intlLocale, {
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
   const instantFormat = new Intl.DateTimeFormat(intlLocale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -51,5 +58,7 @@ export const createFormat = (locale: Locale): Format => {
     instant: (instant) => instantFormat.format(new Date(instant)),
     percent: (rate) => percentFormat.format(rate),
     month: (firstDay) => monthFormat.format(new Date(`${firstDay}T00:00:00Z`)),
+    shortMonth: (firstDay) =>
+      shortMonthFormat.format(new Date(`${firstDay}T00:00:00Z`)),
   };
 };

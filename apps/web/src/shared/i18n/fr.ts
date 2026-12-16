@@ -323,6 +323,11 @@ export const createFrench = (format: Format) => {
       validation: { final: "Définitive", inProgress: "En cours" },
       validationHint:
         "Définitive quand chaque activation l'est et que les 6 mois de chaque restaurant sont passés",
+      chart: {
+        caption:
+          "Taux d'activation à J37 de chaque cohorte, mois après mois ; en pointillé, un taux provisoire. Le tableau ci-dessous donne chaque chiffre.",
+        series: { final: "Taux définitif", provisional: "Taux provisoire" },
+      },
     },
   };
 };
