@@ -38,6 +38,24 @@ enum ActivationState {
 }
 
 """
+A signed restaurant not live 14 days after its signature, and not churned, as of the last sync.
+"""
+type BlockedRestaurant {
+  city: String!
+
+  """From the signature to the day of the data."""
+  daysSinceSignature: Int!
+  id: ID!
+
+  """Empty when its profile misses none of them."""
+  missingItems: [OnboardingItem!]!
+  name: String!
+
+  """The day of its signature, in Paris."""
+  signedOn: String!
+}
+
+"""
 Fewer seated bookings than the straight line to the threshold by the end of the window.
 """
 type BookingPaceBelowTrajectoryReason implements Reason {
@@ -240,6 +258,15 @@ type NotEnoughSimilarRestaurants {
   similarRestaurantCount: Int!
 }
 
+"""
+What a blocked restaurant's profile can miss before it goes live. Bank details are only known as given or not.
+"""
+enum OnboardingItem {
+  BANK_DETAILS
+  MENU
+  PHOTOS
+}
+
 """A reason the API does not know yet: its code and dbt's text only."""
 type OtherReason implements Reason {
   """dbt's English action: what to ask for on the call."""
@@ -304,6 +331,11 @@ type ProvisionalActivationLostReason implements Reason {
 }
 
 type Query {
+  """
+  Every blocked restaurant, the longest since its signature first, with what its profile misses. Not capped.
+  """
+  blockedRestaurants: [BlockedRestaurant!]!
+
   """
   The account manager's at-risk restaurants, by activation score then days left in the commitment. Not capped.
   """

@@ -6,6 +6,7 @@ import type { Database } from "#src/shared/infrastructure/database/database.modu
 import {
   activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
+  blockedRestaurantsTable,
   callListCandidatesTable,
   cohortActivationsTable,
   quarantineCountsTable,
@@ -36,6 +37,7 @@ const martCopies = [
   },
   { mart: "activation_score_reasons", table: activationScoreReasonsTable },
   { mart: "similar_restaurants", table: similarRestaurantsTable },
+  { mart: "blocked_restaurants", table: blockedRestaurantsTable },
   { mart: "cohort_activation", table: cohortActivationsTable },
   { mart: "threshold_validation", table: thresholdValidationsTable },
   { mart: "quarantine_counts", table: quarantineCountsTable },

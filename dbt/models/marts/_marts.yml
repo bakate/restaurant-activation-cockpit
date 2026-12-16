@@ -160,6 +160,23 @@ models:
       - name: days_left_in_commitment
         description: The second key of the call list's order, after the score.
 
+  - name: blocked_restaurants
+    description: >
+      The signed restaurants not live 14 days after their signature, and not churned: the
+      onboarding team's list, with what each profile still misses.
+    columns:
+      - name: restaurant_id
+        data_tests: [unique, not_null]
+      - name: days_since_signature
+        description: From the signature to the as-of day; the API orders the list by it.
+        data_tests: [not_null]
+      - name: is_menu_missing
+        data_tests: [not_null]
+      - name: is_bank_details_missing
+        data_tests: [not_null]
+      - name: is_photos_missing
+        data_tests: [not_null]
+
   - name: similar_restaurants
     description: >
       For each live restaurant, the medians of the activated restaurants of its area whose
@@ -1150,4 +1167,78 @@ unit_tests:
             source: crm,
             quarantine_reason: crm_duplicate,
             quarantined_record_count: 1,
+          }
+
+  - name: a_restaurant_not_live_14_days_after_its_signature_is_blocked
+    description: >
+      Given restaurants signed 14 and 13 days before the as-of day and not live, one live, one
+      going live after the as-of day and one churned, when blocked restaurants are listed, then
+      only the one signed 14 days ago and the one not live yet on the as-of day are, each with
+      what its profile misses.
+    model: blocked_restaurants
+    overrides:
+      vars: { as_of_day: "2026-03-20" }
+    given:
+      - input: ref('int_restaurants')
+        rows:
+          - &signed_14_days_ago
+            restaurant_id: BO-14-DAYS
+            restaurant_name: Le Comptoir
+            city: Lyon
+            signed_on: 2026-03-06
+            went_live_on: null
+            cancelled_on: null
+          - {
+              <<: *signed_14_days_ago,
+              restaurant_id: BO-13-DAYS,
+              signed_on: 2026-03-07,
+            }
+          - {
+              <<: *signed_14_days_ago,
+              restaurant_id: BO-LIVE,
+              went_live_on: 2026-03-19,
+            }
+          - {
+              <<: *signed_14_days_ago,
+              restaurant_id: BO-LIVE-LATER,
+              signed_on: 2026-02-01,
+              went_live_on: 2026-03-25,
+            }
+          - {
+              <<: *signed_14_days_ago,
+              restaurant_id: BO-CHURNED,
+              cancelled_on: 2026-03-15,
+            }
+      - input: ref('int_restaurant_profiles')
+        rows:
+          - &blocked_profile
+            restaurant_id: BO-14-DAYS
+            photo_count: 0
+            dish_count: 25
+            has_bank_details: false
+          - { <<: *blocked_profile, restaurant_id: BO-13-DAYS }
+          - { <<: *blocked_profile, restaurant_id: BO-LIVE }
+          - {
+              <<: *blocked_profile,
+              restaurant_id: BO-LIVE-LATER,
+              photo_count: 12,
+              dish_count: 0,
+              has_bank_details: true,
+            }
+          - { <<: *blocked_profile, restaurant_id: BO-CHURNED }
+    expect:
+      rows:
+        - {
+            restaurant_id: BO-14-DAYS,
+            days_since_signature: 14,
+            is_menu_missing: false,
+            is_bank_details_missing: true,
+            is_photos_missing: true,
+          }
+        - {
+            restaurant_id: BO-LIVE-LATER,
+            days_since_signature: 47,
+            is_menu_missing: true,
+            is_bank_details_missing: false,
+            is_photos_missing: false,
           }

@@ -50,10 +50,14 @@ models:
   - name: int_restaurant_profiles
     description: >
       What each restaurant's back-office profile holds on the as-of day: its latest photos, menu
-      and slots. Every restaurant has a row, with 0 for what it never recorded.
+      and slots, and whether it gave its bank details. Every restaurant has a row, with 0 or false
+      for what it never recorded.
     columns:
       - name: restaurant_id
         data_tests: [unique, not_null]
+      - name: has_bank_details
+        description: Whether the restaurant gave its bank details by the as-of day.
+        data_tests: [not_null]
 
   - name: int_bookings
     description: Each booking made by the as-of day, with its status on that day.
@@ -347,9 +351,10 @@ unit_tests:
 
   - name: latest_back_office_event_sets_the_profile
     description: >
-      Given a restaurant that uploaded 3 then 8 photos, opened weekend slots then closed them, and
-      publishes its menu after the as-of day, and one that recorded nothing, when profiles are
-      built, then the first has 8 photos, no weekend slot and no menu, and the second 0 of each.
+      Given a restaurant that uploaded 3 then 8 photos, opened weekend slots then closed them, gave
+      its bank details, and publishes its menu after the as-of day, and one that recorded nothing,
+      when profiles are built, then the first has 8 photos, no weekend slot, no menu and its bank
+      details, and the second 0 of each and no bank details.
     model: int_restaurant_profiles
     overrides:
       vars: { as_of_day: "2026-03-06" }
@@ -409,6 +414,13 @@ unit_tests:
               occurred_at: "2026-03-03 10:00:00+01",
               occurred_on: 2026-03-03,
             }
+          - {
+              event_id: EV-7,
+              back_office_restaurant_id: BO-1,
+              event_type: bank-details-added,
+              occurred_at: "2026-03-02 11:00:00+01",
+              occurred_on: 2026-03-02,
+            }
     expect:
       rows:
         - {
@@ -417,6 +429,7 @@ unit_tests:
             dish_count: 0,
             weekday_slot_count: 20,
             weekend_slot_count: 0,
+            has_bank_details: true,
           }
         - {
             restaurant_id: BO-NOTHING,
@@ -424,4 +437,5 @@ unit_tests:
             dish_count: 0,
             weekday_slot_count: 0,
             weekend_slot_count: 0,
+            has_bank_details: false,
           }

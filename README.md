@@ -18,7 +18,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Then the sync copies these marts into the `cockpit` schema the API reads.
 
-Milestone S3 has started: an account manager picks their persona on the demo login and sees their call list, ordered by activation score then days left in the commitment, each restaurant with its reasons, the action that fixes each one and the comparison with similar restaurants, and the date of the data, with a banner past 36 hours. They record a follow-up (call or email, reached or not, a short note) and see each restaurant's past follow-ups, colleagues' included; the list opens on the restaurants with no follow-up in the last 7 days, each with an overdue badge. A team lead sees each account manager of their team, and the head of sales both teams: their at-risk restaurants, those followed up within 7 days and those overdue, with the same definition as the call list's badge, and opens an account manager's overdue restaurants. Beside it, the activation rate at day 37 of each monthly cohort, the current one marked provisional, and the threshold validation of each cohort: the 6-month churn of activated and not-activated restaurants, over all the teams. The cockpit (`apps/web`, React) reads the GraphQL API (ADR 0002). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S3 has started: an account manager picks their persona on the demo login and sees their call list, ordered by activation score then days left in the commitment, each restaurant with its reasons, the action that fixes each one and the comparison with similar restaurants, and the date of the data, with a banner past 36 hours. They record a follow-up (call or email, reached or not, a short note) and see each restaurant's past follow-ups, colleagues' included; the list opens on the restaurants with no follow-up in the last 7 days, each with an overdue badge. A team lead sees each account manager of their team, and the head of sales both teams: their at-risk restaurants, those followed up within 7 days and those overdue, with the same definition as the call list's badge, and opens an account manager's overdue restaurants. Beside it, the activation rate at day 37 of each monthly cohort, the current one marked provisional, and the threshold validation of each cohort: the 6-month churn of activated and not-activated restaurants, over all the teams. The onboarding team sees the blocked restaurants, signed but not live 14 days after their signature, the oldest first, each with its days since signature and what it misses: menu, bank details, photos. The cockpit (`apps/web`, React) reads the GraphQL API (ADR 0002). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -33,7 +33,7 @@ pnpm test && pnpm test:e2e               # e2e run against app_test, never again
 
 ## Simulate a day
 
-The simulation (`packages/simulation`) is a pure function of a seed and a day. The generator sends that day's signed restaurants and contract cancellations, then the back-office events and bookings of the restaurants signed before, in imports of at most 200 records per source. The history starts on 2025-12-15, the day the first restaurant signs (`firstSignatureDay`). About 15% of signed restaurants stay blocked. Within 6 months, about 10% of activated, 35% of not-activated and 50% of blocked restaurants cancel, most when their commitment ends, so ADR 0001's threshold can be checked against the history. About 2% of the records are sent twice or a day late, as real sources do, and ingestion absorbs them. Some CRM signatures cannot be matched to one back-office restaurant, so dbt quarantines them (ADR 0003): about 5% have no back-office ID, 1% name one the back-office never sends, 1% are CRM duplicates and 0.5% are re-signatures of churned restaurants. Each has its own idempotency key, so ingestion stores it. Sending the day again stores nothing new and reports every record as a duplicate, so a failed run is simply run again.
+The simulation (`packages/simulation`) is a pure function of a seed and a day. The generator sends that day's signed restaurants and contract cancellations, then the back-office events and bookings of the restaurants signed before, in imports of at most 200 records per source. The history starts on 2025-12-15, the day the first restaurant signs (`firstSignatureDay`). About 15% of signed restaurants stay blocked: every live restaurant gave its bank details before going live, and about 70% of blocked restaurants never do. Within 6 months, about 10% of activated, 35% of not-activated and 50% of blocked restaurants cancel, most when their commitment ends, so ADR 0001's threshold can be checked against the history. About 2% of the records are sent twice or a day late, as real sources do, and ingestion absorbs them. Some CRM signatures cannot be matched to one back-office restaurant, so dbt quarantines them (ADR 0003): about 5% have no back-office ID, 1% name one the back-office never sends, 1% are CRM duplicates and 0.5% are re-signatures of churned restaurants. Each has its own idempotency key, so ingestion stores it. Sending the day again stores nothing new and reports every record as a duplicate, so a failed run is simply run again.
 
 ```bash
 pnpm --filter generator simulate-day --seed 42 --day 2027-03-02 --dry-run     # print the records
@@ -54,7 +54,7 @@ In production, both run from GitHub Actions in the `production` environment, whi
 - `backfill.yml`, run by hand, from the first day of the history to the day before the first nightly run. A day the nightly batch missed for more than a day is caught up here too: sent to the API days later, its late statuses would be rejected.
 - `nightly-batch.yml`, every night. A failure opens a "Nightly batch failed" issue, or comments the open one, on top of GitHub's email.
 
-A rejected record fails either run. The generator never sends an invalid record, so a rejection is an idempotency key conflict: the stored history was made by another version of the generator. **Changing the generator after a backfill means resetting `raw` and backfilling again:**
+A rejected record fails either run. The generator never sends an invalid record, so a rejection is an idempotency key conflict: the stored history was made by another version of the generator. A change that only adds records, drawn after every earlier draw, such as the `bank-details-added` events, leaves the stored history as it was: running the backfill again sends the new records and reports the others as duplicates. **Any other change of the generator after a backfill means resetting `raw` and backfilling again:**
 
 ```bash
 psql "$DATABASE_URL" -c "TRUNCATE raw.import_records, raw.import_batches"
@@ -73,6 +73,7 @@ Identity is resolved first, in `int_signature_matches` (ADR 0003): a CRM signatu
 - `activation_score_reason_catalog`: every reason of the activation score once, with its weight, its action and who computes it (ADR 0004). The API reads the "no follow-up yet" reason from its copy in the cockpit schema.
 - `activation_score_reasons` and `activation_scores`: the reasons of each live restaurant's activation score, each with its weight, its numbers and its action, and whether the restaurant is at risk. The "no follow-up yet" reason is added by the API.
 - `call_list_candidates`: the live restaurants at risk, not churned and still in their commitment. A not-activated restaurant stays one past day 30, until its commitment ends.
+- `blocked_restaurants`: the signed restaurants not live `blocked_after_days` (14) days after their signature and not churned, each with its days since signature and whether its menu, bank details and photos are missing.
 - `similar_restaurants`: for each live restaurant, the medians of the activated restaurants of its area, or none under 5 of them.
 
 The thresholds and the score's weights are the `vars` of `dbt/dbt_project.yml`, the settings file: changing one changes the marts at the next build, without a code change. `as_of_day` sets the day the marts describe (default: today in Paris).
@@ -88,7 +89,7 @@ The nightly batch runs `dbt build` against production after sending the day; a f
 
 ## Sync the cockpit schema
 
-The in-house reverse ETL copies eight marts from `analytics` into the `cockpit` schema, which the API reads and never `analytics`. Both schemas live in the same database, so the sync is SQL that runs inside PostgreSQL: it upserts every row of each mart, rewriting only the rows that differ, and deletes the rows a mart no longer holds, in one transaction. A reader sees the previous sync until it commits; a failed statement, such as a mart row that breaks a constraint of the cockpit tables, rolls the whole sync back. Running it again on the same marts changes nothing. The follow-ups the cockpit records live in the same schema, in `cockpit.follow_ups`, which no sync copies or deletes.
+The in-house reverse ETL copies nine marts from `analytics` into the `cockpit` schema, which the API reads and never `analytics`. Both schemas live in the same database, so the sync is SQL that runs inside PostgreSQL: it upserts every row of each mart, rewriting only the rows that differ, and deletes the rows a mart no longer holds, in one transaction. A reader sees the previous sync until it commits; a failed statement, such as a mart row that breaks a constraint of the cockpit tables, rolls the whole sync back. Running it again on the same marts changes nothing. The follow-ups the cockpit records live in the same schema, in `cockpit.follow_ups`, which no sync copies or deletes.
 
 Each sync that changes the data records its time and the day the marts describe in `cockpit.syncs`; the last row is the date the cockpit will show.
 
@@ -110,7 +111,7 @@ pnpm --filter web dev                # http://localhost:5173: pick a persona
 pnpm --filter web codegen            # after changing a query or the schema
 ```
 
-There is no sign-in: a visitor picks a persona, and the cockpit sends its id in the `x-demo-persona` header (ADR 0005). The API enforces the persona's role on every query and mutation: only an account manager reads a call list, and only their own; only they record a follow-up, and only on a restaurant of their portfolio; only a team lead and the head of sales read the team view, and only for the teams they manage. Introspection is off in production, and a query deeper than 6 levels or costing more than 100 fields is rejected before it runs.
+There is no sign-in: a visitor picks a persona, and the cockpit sends its id in the `x-demo-persona` header (ADR 0005). The API enforces the persona's role on every query and mutation: only an account manager reads a call list, and only their own; only they record a follow-up, and only on a restaurant of their portfolio; only a team lead and the head of sales read the team view, and only for the teams they manage; only the onboarding team reads the blocked restaurants, and it records nothing. Introspection is off in production, and a query deeper than 6 levels or costing more than 100 fields is rejected before it runs.
 
 ```bash
 curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-demo-persona: account-manager-01' \
@@ -134,6 +135,13 @@ curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-dem
 ```
 
 `overdueRestaurants(accountManagerId: ...)` opens one account manager's overdue restaurants, in call order; an account manager outside the persona's teams answers `AccountManagerNotInTeam`.
+
+The onboarding team reads the blocked restaurants, the longest since its signature first:
+
+```bash
+curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-demo-persona: onboarding-team-01' \
+  -d '{"query":"{ blockedRestaurants { name city signedOn daysSinceSignature missingItems } }"}'
+```
 
 ## Deploy
 

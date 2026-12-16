@@ -167,6 +167,7 @@ describe("simulate-day: the back-office events and bookings sent on one day", ()
         "photos-uploaded",
         "menu-published",
         "slots-opened",
+        "bank-details-added",
         "went-live",
         "booking-made",
         "booking-status-changed",
@@ -457,6 +458,50 @@ describe("simulate-days: 12 months of history", () => {
     expect(
       shareOf(followedSignatures, ({ outcome }) => outcome === "blocked"),
     ).toBeLessThanOrEqual(0.18);
+  });
+
+  it("Given 12 months, when they are simulated, then every live restaurant gave its bank details before going live, and most blocked restaurants never did", () => {
+    const bankDetailsOnByRestaurant = new Map(
+      backOfficeEvents.flatMap((record) =>
+        record.type === "bank-details-added"
+          ? [
+              [
+                record.backOfficeRestaurantId,
+                Temporal.Instant.from(record.occurredAt)
+                  .toZonedDateTimeISO("Europe/Paris")
+                  .toPlainDate(),
+              ] as const,
+            ]
+          : [],
+      ),
+    );
+    const restaurantIdsOf = (isBlocked: boolean): Array<string> =>
+      followedSignatures.flatMap(({ backOfficeRestaurantId, outcome }) =>
+        backOfficeRestaurantId !== null && (outcome === "blocked") === isBlocked
+          ? [backOfficeRestaurantId]
+          : [],
+      );
+
+    for (const backOfficeRestaurantId of restaurantIdsOf(false)) {
+      const bankDetailsOn = bankDetailsOnByRestaurant.get(
+        backOfficeRestaurantId,
+      );
+      const liveOn = liveOnByRestaurant.get(backOfficeRestaurantId);
+
+      expect(bankDetailsOn).toBeDefined();
+      expect(
+        bankDetailsOn !== undefined &&
+          liveOn !== undefined &&
+          Temporal.PlainDate.compare(bankDetailsOn, liveOn) < 0,
+      ).toBe(true);
+    }
+    expect(
+      shareOf(
+        restaurantIdsOf(true),
+        (backOfficeRestaurantId) =>
+          !bankDetailsOnByRestaurant.has(backOfficeRestaurantId),
+      ),
+    ).toBeGreaterThan(0.5);
   });
 
   it("Given 12 months, when they are simulated, then both activated and not-activated restaurants are live", () => {

@@ -13,6 +13,7 @@ import {
   FOLLOW_UP_REPOSITORY,
   type FollowUpRepository,
 } from "./application/ports/follow-up-repository.port";
+import { GetBlockedRestaurantsUseCase } from "./application/use-cases/get-blocked-restaurants.use-case";
 import { GetCallListUseCase } from "./application/use-cases/get-call-list.use-case";
 import { GetCohortsUseCase } from "./application/use-cases/get-cohorts.use-case";
 import { GetDataFreshnessUseCase } from "./application/use-cases/get-data-freshness.use-case";
@@ -22,13 +23,14 @@ import { GetTeamFollowUpsUseCase } from "./application/use-cases/get-team-follow
 import { RecordFollowUpUseCase } from "./application/use-cases/record-follow-up.use-case";
 import { DrizzleActivationReadModel } from "./infrastructure/persistence/drizzle-activation-read-model";
 import { DrizzleFollowUpRepository } from "./infrastructure/persistence/drizzle-follow-up.repository";
+import { BlockedRestaurantsResolver } from "./presentation/graphql/blocked-restaurants.resolver";
 import { CallListResolver } from "./presentation/graphql/call-list.resolver";
 import { FollowUpResolver } from "./presentation/graphql/follow-up.resolver";
 import { TeamViewResolver } from "./presentation/graphql/team-view.resolver";
 
 // The activation read model dbt builds and the reverse ETL syncs, served to the cockpit, and the
 // follow-ups the cockpit records, which join it when the call list is read (ADR 0004), and the
-// team view built from both.
+// team view built from both. The onboarding team reads the blocked restaurants beside them.
 @Module({
   providers: [
     {
@@ -101,6 +103,13 @@ import { TeamViewResolver } from "./presentation/graphql/team-view.resolver";
       useFactory: (activationReadModel: ActivationReadModel) =>
         new GetCohortsUseCase({ activationReadModel }),
     },
+    {
+      provide: GetBlockedRestaurantsUseCase,
+      inject: [ACTIVATION_READ_MODEL],
+      useFactory: (activationReadModel: ActivationReadModel) =>
+        new GetBlockedRestaurantsUseCase({ activationReadModel }),
+    },
+    BlockedRestaurantsResolver,
     CallListResolver,
     FollowUpResolver,
     TeamViewResolver,

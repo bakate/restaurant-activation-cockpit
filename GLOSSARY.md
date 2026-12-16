@@ -50,7 +50,8 @@ _French_: En ligne
 _Avoid_: activated, onboarded, online
 
 **Blocked**:
-Signed but not live 14 days after the signature, usually for a missing document (menu, bank details).
+Signed but not live 14 days after the signature, and not churned, usually for a missing document (menu, bank details) or photos. The onboarding team reads the blocked restaurants and what each misses.
+_French_: Bloqué
 
 **Activated**:
 Live, and at least 10 seated bookings within its activation window. The definition and its thresholds are in ADR 0001.

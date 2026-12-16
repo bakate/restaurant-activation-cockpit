@@ -19,6 +19,12 @@ export type FollowUpType =
   | 'CALL'
   | 'EMAIL';
 
+/** What a blocked restaurant's profile can miss before it goes live. Bank details are only known as given or not. */
+export type OnboardingItem =
+  | 'BANK_DETAILS'
+  | 'MENU'
+  | 'PHOTOS';
+
 /** What a persona may read and write. */
 export type PersonaRole =
   | 'ACCOUNT_MANAGER'
@@ -33,6 +39,11 @@ export type RecordFollowUpInput = {
   restaurantId: string | number;
   type: FollowUpType;
 };
+
+export type BlockedRestaurantsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type BlockedRestaurantsQuery = { blockedRestaurants: Array<{ id: string, name: string, city: string, signedOn: string, daysSinceSignature: number, missingItems: Array<OnboardingItem> }> };
 
 export type CallListQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -119,6 +130,18 @@ export class TypedDocumentString<TResult, TVariables>
   }
 }
 
+export const BlockedRestaurantsDocument = new TypedDocumentString(`
+    query BlockedRestaurants {
+  blockedRestaurants {
+    id
+    name
+    city
+    signedOn
+    daysSinceSignature
+    missingItems
+  }
+}
+    `) as unknown as TypedDocumentString<BlockedRestaurantsQuery, BlockedRestaurantsQueryVariables>;
 export const CallListDocument = new TypedDocumentString(`
     query CallList {
   callList {

@@ -9,6 +9,7 @@ export {
 export {
   activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
+  blockedRestaurantsTable,
   callListCandidatesTable,
   cockpitSchema,
   cohortActivationsTable,

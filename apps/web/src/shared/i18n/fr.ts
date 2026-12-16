@@ -2,6 +2,7 @@ import type {
   ActivationState,
   FollowUpOutcome,
   FollowUpType,
+  OnboardingItem,
   PersonaRole,
 } from "../../generated/graphql/graphql";
 import type { Format, Noun } from "../format";
@@ -90,7 +91,6 @@ export const createFrench = (format: Format) => {
           other: "Équipe onboarding",
         },
       } satisfies Record<PersonaRole, Noun>,
-      roleViewLater: "La vue de ce rôle arrive avec un prochain jalon.",
     },
     dataFreshness: {
       noDataTitle: "Pas encore de données",
@@ -296,6 +296,34 @@ export const createFrench = (format: Format) => {
         lastFollowUp: "Dernière relance",
       },
       neverFollowedUp: "Jamais relancé",
+    },
+    blockedRestaurants: {
+      loading: "Chargement des restaurants bloqués",
+      loadError: "Les restaurants bloqués n'ont pas pu être chargés",
+      title: (count: number) =>
+        format.count(count, {
+          one: "restaurant bloqué",
+          other: "restaurants bloqués",
+        }),
+      intro:
+        "Les restaurants signés qui ne sont pas en ligne 14 jours après leur signature, le plus ancien d'abord, avec ce qui leur manque.",
+      emptyTitle: "Aucun restaurant bloqué",
+      emptyBody:
+        "Chaque restaurant signé depuis 14 jours ou plus est en ligne.",
+      columns: {
+        restaurant: "Restaurant",
+        city: "Ville",
+        signedOn: "Signé le",
+        daysSinceSignature: "Depuis la signature",
+        missing: "Il manque",
+      },
+      daysSinceSignature: (days: number) => format.count(days, nouns.day),
+      items: {
+        MENU: "Menu",
+        BANK_DETAILS: "Coordonnées bancaires",
+        PHOTOS: "Photos",
+      } satisfies Record<OnboardingItem, string>,
+      nothingMissing: "Rien ne manque",
     },
     cohorts: {
       loading: "Chargement des cohortes",

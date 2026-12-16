@@ -1,3 +1,4 @@
+import type { BlockedRestaurant } from "#src/modules/activation/domain/blocked-restaurant";
 import type { CallListCandidate } from "#src/modules/activation/domain/call-list";
 import type { Cohort } from "#src/modules/activation/domain/cohort";
 import type {
@@ -14,6 +15,8 @@ export type LastSync = {
 
 // The cockpit schema the reverse ETL fills each night, read only: the API never reads analytics.
 export type ActivationReadModel = {
+  // Every blocked restaurant, with what its profile misses. In no particular order.
+  blockedRestaurants(): Promise<Array<BlockedRestaurant>>;
   // The candidates of one or many account managers in one query, so a team reads as fast as one.
   // In no particular order: the order is the domain's.
   callListCandidatesOf(

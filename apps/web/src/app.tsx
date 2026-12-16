@@ -18,6 +18,7 @@ import {
   useEffect,
   useState,
 } from "react";
+import { BlockedRestaurants } from "./features/blocked-restaurants/blocked-restaurants";
 import { CallList, useCallList } from "./features/call-list/call-list";
 import { DataFreshness } from "./features/data-freshness/data-freshness";
 import { useCurrentPersona } from "./features/personas/current-persona";
@@ -112,18 +113,19 @@ const ManagerViews = ({ persona }: { readonly persona: Persona }) => {
   );
 };
 
-const ViewLater = () => {
-  const { t } = useI18n();
-
-  return <Text c="dimmed">{t.personas.roleViewLater}</Text>;
-};
+// What the onboarding team reads: the blocked restaurants, and nothing of the sales views.
+const OnboardingTeamViews = ({ persona }: { readonly persona: Persona }) => (
+  <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
+    <BlockedRestaurants persona={persona} />
+  </ErrorBoundary>
+);
 
 // The views of each role: a new role states its own, or the build fails.
 const viewsByRole = {
   ACCOUNT_MANAGER: AccountManagerViews,
   TEAM_LEAD: ManagerViews,
   HEAD_OF_SALES: ManagerViews,
-  ONBOARDING_TEAM: ViewLater,
+  ONBOARDING_TEAM: OnboardingTeamViews,
 } as const satisfies Record<
   PersonaRole,
   (props: { readonly persona: Persona }) => ReactNode

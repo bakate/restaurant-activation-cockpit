@@ -33,6 +33,7 @@ models:
                     "photos-uploaded",
                     "menu-published",
                     "slots-opened",
+                    "bank-details-added",
                     "went-live",
                   ]
       - name: occurred_on

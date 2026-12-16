@@ -141,6 +141,22 @@ export const similarRestaurantsTable = cockpitSchema.table(
   },
 );
 
+// One row per blocked restaurant, from the blocked_restaurants mart: signed, not live 14 days
+// after its signature, not churned, with what its profile still misses. The API orders them.
+export const blockedRestaurantsTable = cockpitSchema.table(
+  "blocked_restaurants",
+  {
+    restaurantId: text("restaurant_id").primaryKey(),
+    restaurantName: text("restaurant_name").notNull(),
+    city: text("city").notNull(),
+    signedOn: date("signed_on", { mode: "string" }).notNull(),
+    daysSinceSignature: integer("days_since_signature").notNull(),
+    isMenuMissing: boolean("is_menu_missing").notNull(),
+    isBankDetailsMissing: boolean("is_bank_details_missing").notNull(),
+    isPhotosMissing: boolean("is_photos_missing").notNull(),
+  },
+);
+
 // One row per monthly cohort going live, from the cohort_activation mart.
 export const cohortActivationsTable = cockpitSchema.table(
   "cohort_activations",
