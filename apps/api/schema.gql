@@ -3,6 +3,33 @@
 # ------------------------------------------------------
 
 """
+The usage metric of one account manager: their call list, split into followed up within 7 days and overdue.
+"""
+type AccountManagerFollowUps {
+  accountManager: Persona!
+
+  """
+  The restaurants of their call list: at risk, not churned, in their commitment.
+  """
+  atRiskRestaurantCount: Int!
+
+  """With a follow-up, reached or not, by anyone, in the last 7 days."""
+  followedUpWithin7DaysCount: Int!
+
+  """
+  With no follow-up in the last 7 days: the overdue badge of the call list.
+  """
+  overdueRestaurantCount: Int!
+}
+
+"""
+The id names no account manager of a team the persona manages: nothing is shown.
+"""
+type AccountManagerNotInTeam {
+  accountManagerId: ID!
+}
+
+"""
 Activated at 10 seated bookings within 30 days of going live (ADR 0001).
 """
 enum ActivationState {
@@ -61,6 +88,27 @@ type CallListEntry {
   reasons: [Reason!]!
   restaurant: Restaurant!
   similarRestaurants: SimilarRestaurants!
+}
+
+"""
+The restaurants that went live in one calendar month, over all the teams.
+"""
+type Cohort {
+  activatedCount: Int!
+
+  """The activation rate at day 37, between 0 and 1: the north star."""
+  activationRate: Float!
+  churnedCount: Int!
+
+  """The first day of the month."""
+  cohortMonth: String!
+
+  """
+  A restaurant of the cohort is before day 37: the rate can still change.
+  """
+  isProvisional: Boolean!
+  liveRestaurantCount: Int!
+  thresholdValidation: ThresholdValidation!
 }
 
 """The date of the data: the last successful sync."""
@@ -209,6 +257,15 @@ type OtherReason implements Reason {
   weight: Int!
 }
 
+"""The overdue restaurants of one account manager, in call order."""
+type OverdueRestaurants {
+  accountManager: Persona!
+  restaurants: [CallListEntry!]!
+}
+
+"""The overdue restaurants of the account manager, or why none is shown."""
+union OverdueRestaurantsResult = AccountManagerNotInTeam | OverdueRestaurants
+
 """
 A demo identity a visitor picks instead of signing in. Send its id in the x-demo-persona header.
 """
@@ -253,12 +310,22 @@ type Query {
   callList: [CallListEntry!]!
 
   """
+  Every monthly cohort going live, the latest first, with its activation rate at day 37 and its threshold validation.
+  """
+  cohorts: [Cohort!]!
+
+  """
   The persona of the x-demo-persona header. Null when the header is missing or names no persona.
   """
   currentPersona: Persona
 
   """The date of the data. Null before the first sync."""
   dataFreshness: DataFreshness
+
+  """
+  The overdue restaurants of an account manager of a team the persona manages, in call order.
+  """
+  overdueRestaurants(accountManagerId: ID!): OverdueRestaurantsResult!
 
   """The personas of the demo login, one click each."""
   personas: [Persona!]!
@@ -267,6 +334,11 @@ type Query {
   Every live restaurant the account manager owns, activated or not, by name.
   """
   portfolio: [Restaurant!]!
+
+  """
+  The teams the persona manages, each account manager with their at-risk restaurants followed up within 7 days and overdue. A team lead reads their team; the head of sales, both.
+  """
+  teams: [Team!]!
 }
 
 """
@@ -340,3 +412,34 @@ type SimilarRestaurantMedians {
 
 """What works nearby. Never names a restaurant."""
 union SimilarRestaurants = NotEnoughSimilarRestaurants | SimilarRestaurantMedians
+
+"""A team lead and the follow-ups of each account manager of their team."""
+type Team {
+  accountManagers: [AccountManagerFollowUps!]!
+  teamLead: Persona!
+}
+
+"""
+The check of ADR 0001: the churn within 6 months of the signature of the cohort's activated and not-activated restaurants.
+"""
+type ThresholdValidation {
+  """Between 0 and 1. Null when no restaurant of the cohort is activated."""
+  activatedChurnRate: Float
+  activatedChurnedCount: Int!
+  activatedCount: Int!
+
+  """Not-activated churn rate minus activated churn rate."""
+  churnRateGap: Float
+
+  """
+  Every activation is final and the 6 months of each restaurant have passed.
+  """
+  isFinal: Boolean!
+
+  """
+  Between 0 and 1. Null when every restaurant of the cohort is activated.
+  """
+  notActivatedChurnRate: Float
+  notActivatedChurnedCount: Int!
+  notActivatedCount: Int!
+}

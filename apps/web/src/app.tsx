@@ -10,8 +10,7 @@ import {
   Text,
   Title,
 } from "@workspace/ui/core";
-import { useCallback, useEffect, useState } from "react";
-
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { CallList, useCallList } from "./features/call-list/call-list";
 import { DataFreshness } from "./features/data-freshness/data-freshness";
 import { useCurrentPersona } from "./features/personas/current-persona";
@@ -22,6 +21,9 @@ import {
 } from "./features/personas/persona";
 import { PersonaPicker } from "./features/personas/persona-picker";
 import { Portfolio, usePortfolio } from "./features/portfolio/portfolio";
+import { Cohorts } from "./features/team-view/cohorts";
+import { TeamFollowUps } from "./features/team-view/team-follow-ups";
+import type { PersonaRole } from "./generated/graphql/graphql";
 import { ErrorBoundary } from "./shared/feedback/error-boundary";
 import { LoadFailure, ViewCrash } from "./shared/feedback/feedback";
 import { useI18n } from "./shared/i18n/i18n";
@@ -70,6 +72,48 @@ const AccountManagerViews = ({ persona }: { readonly persona: Persona }) => {
   );
 };
 
+// What a team lead and the head of sales read: the follow-ups of each account manager of the
+// teams they manage, and the cohorts. The API scopes the teams to the persona.
+const ManagerViews = ({ persona }: { readonly persona: Persona }) => {
+  const { t } = useI18n();
+
+  return (
+    <Tabs defaultValue="team" keepMounted={false}>
+      <Tabs.List>
+        <Tabs.Tab value="team">{t.tabs.team}</Tabs.Tab>
+        <Tabs.Tab value="cohorts">{t.tabs.cohorts}</Tabs.Tab>
+      </Tabs.List>
+      <Tabs.Panel value="team" pt="md">
+        <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
+          <TeamFollowUps persona={persona} />
+        </ErrorBoundary>
+      </Tabs.Panel>
+      <Tabs.Panel value="cohorts" pt="md">
+        <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
+          <Cohorts persona={persona} />
+        </ErrorBoundary>
+      </Tabs.Panel>
+    </Tabs>
+  );
+};
+
+const ViewLater = () => {
+  const { t } = useI18n();
+
+  return <Text c="dimmed">{t.personas.roleViewLater}</Text>;
+};
+
+// The views of each role: a new role states its own, or the build fails.
+const viewsByRole = {
+  ACCOUNT_MANAGER: AccountManagerViews,
+  TEAM_LEAD: ManagerViews,
+  HEAD_OF_SALES: ManagerViews,
+  ONBOARDING_TEAM: ViewLater,
+} as const satisfies Record<
+  PersonaRole,
+  (props: { readonly persona: Persona }) => ReactNode
+>;
+
 // The cockpit of the picked persona, with the name and role the API gives it, never a remembered
 // one. An id the API does not know sends the visitor back to the picker.
 const PersonaCockpit = ({
@@ -108,6 +152,8 @@ const PersonaCockpit = ({
     return null;
   }
 
+  const RoleViews = viewsByRole[persona.role];
+
   return (
     <Stack gap="md">
       <Group justify="space-between">
@@ -127,11 +173,7 @@ const PersonaCockpit = ({
         </Group>
       </Group>
       <DataFreshness persona={persona} />
-      {persona.role === "ACCOUNT_MANAGER" ? (
-        <AccountManagerViews persona={persona} />
-      ) : (
-        <Text c="dimmed">{t.personas.roleViewLater}</Text>
-      )}
+      <RoleViews persona={persona} />
     </Stack>
   );
 };

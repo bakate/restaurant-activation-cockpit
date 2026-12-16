@@ -47,4 +47,23 @@ describe("Formats", () => {
     expect(french.instant("2026-12-16T00:27:00Z")).toBe("16 déc. 2026, 01:27");
     expect(english.instant("2026-12-16T00:27:00Z")).toBe("16 Dec 2026, 01:27");
   });
+
+  it("Given a rate, when formatted, then it reads as a percentage with at most one decimal, spaced as the locale spaces it", () => {
+    // French puts a no-break space before the sign, so it never wraps alone.
+    expect([0.65, 0.3571, 0].map(french.percent)).toEqual([
+      "65\u00a0%",
+      "35,7\u00a0%",
+      "0\u00a0%",
+    ]);
+    expect([0.65, 0.3571, 0].map(english.percent)).toEqual([
+      "65%",
+      "35.7%",
+      "0%",
+    ]);
+  });
+
+  it("Given the first day of a cohort, when formatted, then it reads as its month, whatever the time zone", () => {
+    expect(french.month("2027-02-01")).toBe("février 2027");
+    expect(english.month("2027-02-01")).toBe("February 2027");
+  });
 });

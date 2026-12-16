@@ -37,7 +37,9 @@ export class CallListResolver {
   async callList(
     @CurrentPersona() persona: Persona,
   ): Promise<Array<CallListEntryType>> {
-    const entries = await this.getCallListUseCase.execute({ persona });
+    const entries = await this.getCallListUseCase.execute({
+      accountManagerIds: [persona.id],
+    });
 
     return entries.map(toCallListEntryType);
   }

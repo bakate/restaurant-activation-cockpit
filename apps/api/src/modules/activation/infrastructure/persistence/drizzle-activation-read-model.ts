@@ -5,6 +5,7 @@ import type {
   LastSync,
 } from "#src/modules/activation/application/ports/activation-read-model.port";
 import type { CallListCandidate } from "#src/modules/activation/domain/call-list";
+import type { Cohort } from "#src/modules/activation/domain/cohort";
 import type {
   Reason,
   ReasonCatalogEntry,
@@ -15,8 +16,10 @@ import {
   activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
   callListCandidatesTable,
+  cohortActivationsTable,
   restaurantActivationsTable,
   similarRestaurantsTable,
+  thresholdValidationsTable,
 } from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
 import { readLastSync } from "#src/modules/reverse-etl/infrastructure/persistence/sync-cockpit";
 import type { Database } from "#src/shared/infrastructure/database/database.module";
@@ -69,14 +72,53 @@ const toSimilarRestaurants = (
   };
 };
 
+// PostgreSQL's numeric reaches JavaScript as a string, so it keeps its 4 decimals exactly; a rate
+// needs no more than a number's precision.
+const rateOf = (value: string): number => Number(value);
+
+const optionalRateOf = (value: string | null): number | null =>
+  value === null ? null : rateOf(value);
+
+const toCohort = ({
+  cohort,
+  thresholdValidation,
+}: {
+  readonly cohort: typeof cohortActivationsTable.$inferSelect;
+  readonly thresholdValidation: typeof thresholdValidationsTable.$inferSelect;
+}): Cohort => ({
+  cohortMonth: cohort.cohortMonth,
+  liveRestaurantCount: cohort.liveRestaurantCount,
+  activatedCount: cohort.activatedCount,
+  activationRate: rateOf(cohort.activationRate),
+  churnedCount: cohort.churnedCount,
+  isProvisional: cohort.isProvisional,
+  thresholdValidation: {
+    activatedCount: thresholdValidation.activatedCount,
+    activatedChurnedCount: thresholdValidation.activatedChurnedCount,
+    activatedChurnRate: optionalRateOf(thresholdValidation.activatedChurnRate),
+    notActivatedCount: thresholdValidation.notActivatedCount,
+    notActivatedChurnedCount: thresholdValidation.notActivatedChurnedCount,
+    notActivatedChurnRate: optionalRateOf(
+      thresholdValidation.notActivatedChurnRate,
+    ),
+    churnRateGap: optionalRateOf(thresholdValidation.churnRateGap),
+    isFinal: thresholdValidation.isFinal,
+  },
+});
+
 export class DrizzleActivationReadModel implements ActivationReadModel {
   constructor(private readonly database: Database) {}
 
-  callListCandidatesOf(
-    accountManagerId: string,
+  async callListCandidatesOf(
+    accountManagerIds: ReadonlyArray<string>,
   ): Promise<Array<CallListCandidate>> {
+    if (accountManagerIds.length === 0) {
+      return [];
+    }
+
     return this.database
       .select({
+        accountManagerId: callListCandidatesTable.accountManagerId,
         restaurant: restaurantColumns,
         commitmentEndsOn: callListCandidatesTable.commitmentEndsOn,
         daysLeftInCommitment: callListCandidatesTable.daysLeftInCommitment,
@@ -89,7 +131,30 @@ export class DrizzleActivationReadModel implements ActivationReadModel {
           restaurantActivationsTable.restaurantId,
         ),
       )
-      .where(eq(callListCandidatesTable.accountManagerId, accountManagerId));
+      .where(
+        inArray(callListCandidatesTable.accountManagerId, [
+          ...accountManagerIds,
+        ]),
+      );
+  }
+
+  async cohorts(): Promise<Array<Cohort>> {
+    const rows = await this.database
+      .select({
+        cohort: cohortActivationsTable,
+        thresholdValidation: thresholdValidationsTable,
+      })
+      .from(cohortActivationsTable)
+      // Both marts group restaurant_activation by cohort, and one sync copies both.
+      .innerJoin(
+        thresholdValidationsTable,
+        eq(
+          cohortActivationsTable.cohortMonth,
+          thresholdValidationsTable.cohortMonth,
+        ),
+      );
+
+    return rows.map(toCohort);
   }
 
   portfolioOf(accountManagerId: string): Promise<Array<Restaurant>> {

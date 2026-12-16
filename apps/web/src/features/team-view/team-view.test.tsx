@@ -1,0 +1,271 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import {
+  answerRequestsWith,
+  graphQLAnswer,
+  renderView,
+} from "../../test/render-view";
+import type { Persona } from "../personas/persona";
+import { Cohorts } from "./cohorts";
+import { TeamFollowUps } from "./team-follow-ups";
+
+const claire: Persona = {
+  id: "team-lead-01",
+  name: "Claire Dubois",
+  role: "TEAM_LEAD",
+};
+
+const camille = { id: "account-manager-01", name: "Camille Laurent" };
+const hugo = { id: "account-manager-02", name: "Hugo Martin" };
+
+const teamsAnswer = graphQLAnswer({
+  data: {
+    teams: [
+      {
+        teamLead: { id: claire.id, name: claire.name },
+        accountManagers: [
+          {
+            accountManager: camille,
+            atRiskRestaurantCount: 4,
+            followedUpWithin7DaysCount: 3,
+            overdueRestaurantCount: 1,
+          },
+          {
+            accountManager: hugo,
+            atRiskRestaurantCount: 0,
+            followedUpWithin7DaysCount: 0,
+            overdueRestaurantCount: 0,
+          },
+        ],
+      },
+    ],
+  },
+});
+
+const overdueRestaurantsAnswer = graphQLAnswer({
+  data: {
+    overdueRestaurants: {
+      __typename: "OverdueRestaurants",
+      restaurants: [
+        {
+          activationScore: 65,
+          daysLeftInCommitment: 10,
+          restaurant: { id: "BO-C3", name: "Chez Paul", city: "Lyon" },
+          followUps: [
+            {
+              id: "F-1",
+              type: "CALL",
+              outcome: "NOT_REACHED",
+              followedUpAt: "2027-02-22T09:30:00Z",
+              accountManagerName: "Camille Laurent",
+            },
+          ],
+        },
+      ],
+    },
+  },
+});
+
+// Testing Library reads a no-break space, as French puts before "%", as a plain space: the
+// expectations write it so, with no invisible character in the source.
+
+const requestBodyOf = (call: number) => {
+  const init = vi.mocked(globalThis.fetch).mock.calls[call]?.[1];
+
+  return JSON.parse(String(init?.body));
+};
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("Team follow-ups", () => {
+  it("Given a team lead, when the team view opens, then each account manager has a card with their at-risk restaurants, the share followed up within 7 days and the overdue ones", async () => {
+    answerRequestsWith(teamsAnswer);
+
+    renderView(<TeamFollowUps persona={claire} />);
+
+    const camilleCard = await screen.findByRole("article", {
+      name: "Camille Laurent",
+    });
+    // Her own team: her name is already in the cockpit's header.
+    expect(screen.queryByText("Équipe de Claire Dubois")).toBeNull();
+    expect(within(camilleCard).getByText("4")).toBeDefined();
+    expect(
+      within(camilleCard).getByText("75 % relancés sous 7 jours"),
+    ).toBeDefined();
+    expect(
+      within(camilleCard).getByRole("button", {
+        name: "Voir 1 restaurant en retard de Camille Laurent",
+      }),
+    ).toBeDefined();
+  });
+
+  it("Given the head of sales, when the team view opens, then each team is named after its team lead", async () => {
+    answerRequestsWith(
+      graphQLAnswer({
+        data: {
+          teams: [
+            {
+              teamLead: { id: claire.id, name: claire.name },
+              accountManagers: [],
+            },
+            {
+              teamLead: { id: "team-lead-02", name: "Mehdi Saïdi" },
+              accountManagers: [],
+            },
+          ],
+        },
+      }),
+    );
+
+    renderView(
+      <TeamFollowUps
+        persona={{
+          id: "head-of-sales",
+          name: "Anne Rousseau",
+          role: "HEAD_OF_SALES",
+        }}
+      />,
+    );
+
+    expect(await screen.findByText("Équipe de Claire Dubois")).toBeDefined();
+    expect(screen.getByText("Équipe de Mehdi Saïdi")).toBeDefined();
+  });
+
+  it("Given an account manager with nothing overdue, when the team view opens, then there is nothing to open for them", async () => {
+    answerRequestsWith(teamsAnswer);
+
+    renderView(<TeamFollowUps persona={claire} />);
+
+    await screen.findByText("Hugo Martin");
+    expect(screen.queryByRole("button", { name: /Hugo Martin/ })).toBeNull();
+  });
+
+  it("Given an account manager with an overdue restaurant, when the team lead opens it, then the restaurant shows with its last follow-up", async () => {
+    answerRequestsWith(teamsAnswer, overdueRestaurantsAnswer);
+    renderView(<TeamFollowUps persona={claire} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Voir 1 restaurant en retard de Camille Laurent",
+      }),
+    );
+
+    expect(await screen.findByText("Chez Paul")).toBeDefined();
+    expect(
+      screen.getByText("Relances en retard de Camille Laurent"),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        "Appel, non joint, par Camille Laurent, le 22 févr. 2027, 10:30",
+      ),
+    ).toBeDefined();
+    expect(requestBodyOf(1).variables).toEqual({
+      accountManagerId: camille.id,
+    });
+  });
+
+  it("Given an account manager the API says is not in the team, when the team lead opens them, then nothing of theirs is shown", async () => {
+    answerRequestsWith(
+      teamsAnswer,
+      graphQLAnswer({
+        data: {
+          overdueRestaurants: {
+            __typename: "AccountManagerNotInTeam",
+          },
+        },
+      }),
+    );
+    renderView(<TeamFollowUps persona={claire} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: /Camille Laurent/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Cet account manager n'est pas dans une équipe que vous managez.",
+      ),
+    ).toBeDefined();
+  });
+});
+
+const cohortsAnswer = graphQLAnswer({
+  data: {
+    cohorts: [
+      {
+        cohortMonth: "2027-02-01",
+        liveRestaurantCount: 180,
+        activationRate: 0.5,
+        isProvisional: true,
+        thresholdValidation: {
+          activatedCount: 0,
+          activatedChurnedCount: 0,
+          activatedChurnRate: null,
+          notActivatedCount: 180,
+          notActivatedChurnedCount: 2,
+          notActivatedChurnRate: 0.0111,
+          churnRateGap: null,
+          isFinal: false,
+        },
+      },
+      {
+        cohortMonth: "2026-08-01",
+        liveRestaurantCount: 200,
+        activationRate: 0.65,
+        isProvisional: false,
+        thresholdValidation: {
+          activatedCount: 130,
+          activatedChurnedCount: 13,
+          activatedChurnRate: 0.1,
+          notActivatedCount: 70,
+          notActivatedChurnedCount: 25,
+          notActivatedChurnRate: 0.3571,
+          churnRateGap: 0.2571,
+          isFinal: true,
+        },
+      },
+    ],
+  },
+});
+
+const rowOf = async (month: string): Promise<HTMLElement> => {
+  const row = (await screen.findByText(month)).closest("tr");
+  if (row === null) {
+    throw new Error(`No row for ${month}.`);
+  }
+
+  return row;
+};
+
+describe("Cohorts", () => {
+  it("Given a finished cohort, when the cohorts open, then it shows its activation rate at day 37 and its final threshold validation", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const august = await rowOf("août 2026");
+    expect(within(august).getByText("65 %")).toBeDefined();
+    expect(within(august).queryByText("Provisoire")).toBeNull();
+    expect(within(august).getByText("10 % (13/130)")).toBeDefined();
+    expect(within(august).getByText("35,7 % (25/70)")).toBeDefined();
+    expect(within(august).getByText("+25,7 pts")).toBeDefined();
+    expect(within(august).getByText("Définitive")).toBeDefined();
+  });
+
+  it("Given the current cohort, when the cohorts open, then its rate is marked provisional and its validation is in progress", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const february = await rowOf("février 2027");
+    expect(within(february).getByText("Provisoire")).toBeDefined();
+    expect(within(february).getByText("En cours")).toBeDefined();
+    // No activated restaurant yet: no churn rate to compare.
+    expect(within(february).getAllByText("–")).toHaveLength(2);
+  });
+});

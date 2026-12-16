@@ -12,6 +12,10 @@ export type Format = {
   readonly day: (day: string) => string;
   // An instant, in Paris time: the time of the market's nightly batch.
   readonly instant: (instant: string) => string;
+  // A rate between 0 and 1, as a percentage with at most one decimal: "65 %", "35.7%".
+  readonly percent: (rate: number) => string;
+  // The month of a cohort, from its first day ("2027-02-01"): "février 2027".
+  readonly month: (firstDay: string) => string;
 };
 
 export const createFormat = (locale: Locale): Format => {
@@ -22,6 +26,15 @@ export const createFormat = (locale: Locale): Format => {
   });
   const dayFormat = new Intl.DateTimeFormat(intlLocale, {
     dateStyle: "medium",
+    timeZone: "UTC",
+  });
+  const percentFormat = new Intl.NumberFormat(intlLocale, {
+    style: "percent",
+    maximumFractionDigits: 1,
+  });
+  const monthFormat = new Intl.DateTimeFormat(intlLocale, {
+    month: "long",
+    year: "numeric",
     timeZone: "UTC",
   });
   const instantFormat = new Intl.DateTimeFormat(intlLocale, {
@@ -36,5 +49,7 @@ export const createFormat = (locale: Locale): Format => {
     number: (value) => numberFormat.format(value),
     day: (day) => dayFormat.format(new Date(`${day}T00:00:00Z`)),
     instant: (instant) => instantFormat.format(new Date(instant)),
+    percent: (rate) => percentFormat.format(rate),
+    month: (firstDay) => monthFormat.format(new Date(`${firstDay}T00:00:00Z`)),
   };
 };
