@@ -18,7 +18,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18.7-alpine
+        # Docker Hub's official image, from AWS's public mirror: Docker Hub rate-limits the
+        # anonymous pulls of GitHub's shared runners (429 Too Many Requests).
+        image: public.ecr.aws/docker/library/postgres:18.7-alpine
         env:
           POSTGRES_USER: app
           POSTGRES_PASSWORD: app
@@ -83,7 +85,9 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18.7-alpine
+        # Docker Hub's official image, from AWS's public mirror: Docker Hub rate-limits the
+        # anonymous pulls of GitHub's shared runners (429 Too Many Requests).
+        image: public.ecr.aws/docker/library/postgres:18.7-alpine
         env:
           POSTGRES_USER: app
           POSTGRES_PASSWORD: app
