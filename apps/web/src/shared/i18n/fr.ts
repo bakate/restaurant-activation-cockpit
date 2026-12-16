@@ -45,6 +45,10 @@ export const createFrench = (format: Format) => {
     NOT_REACHED: "Non joint",
   } satisfies Record<FollowUpOutcome, string>;
 
+  // A change of rates, in percentage points: "+25,7 pts", "-15 pts".
+  const signedPoints = (change: number) =>
+    `${change > 0 ? "+" : ""}${format.number(change * 100)} pts`;
+
   return {
     nouns,
     localeNames: { fr: "Français", en: "English" } satisfies Record<
@@ -246,6 +250,19 @@ export const createFrench = (format: Format) => {
         activation: "Activation",
       },
     },
+    figures: {
+      // Announced after a change, which the screen reader otherwise reads as a bare number.
+      change: {
+        increase: "en hausse",
+        decrease: "en baisse",
+        neutral: "stable",
+      },
+      provisionalChange: {
+        increase: "en hausse, provisoire",
+        decrease: "en baisse, provisoire",
+        neutral: "stable, provisoire",
+      },
+    },
     teamView: {
       loading: "Chargement de l'équipe",
       loadError: "L'équipe n'a pas pu être chargée",
@@ -306,8 +323,8 @@ export const createFrench = (format: Format) => {
       noRate: "–",
       churnRate: (rate: number, churnedCount: number, count: number) =>
         `${format.percent(rate)} (${format.number(churnedCount)}/${format.number(count)})`,
-      gap: (gap: number) =>
-        `${gap > 0 ? "+" : ""}${format.number(gap * 100)} pts`,
+      gap: signedPoints,
+      activationRateChange: signedPoints,
       validation: { final: "Définitive", inProgress: "En cours" },
       validationHint:
         "Définitive quand chaque activation l'est et que les 6 mois de chaque restaurant sont passés",
