@@ -6,10 +6,13 @@ export {
   rawSchema,
 } from "#src/modules/ingestion/infrastructure/persistence/import-batch.table";
 export {
+  activationScoreReasonsTable,
+  callListCandidatesTable,
   cockpitSchema,
   cohortActivationsTable,
   quarantineCountsTable,
   restaurantActivationsTable,
+  similarRestaurantsTable,
   syncsTable,
   thresholdValidationsTable,
 } from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";

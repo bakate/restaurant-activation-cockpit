@@ -4,9 +4,12 @@ import { Pool } from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  activationScoreReasonsTable,
+  callListCandidatesTable,
   cohortActivationsTable,
   quarantineCountsTable,
   restaurantActivationsTable,
+  similarRestaurantsTable,
   syncsTable,
   thresholdValidationsTable,
 } from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
@@ -29,7 +32,9 @@ const createMarts = async (): Promise<void> => {
   await pool.query(`
     CREATE SCHEMA IF NOT EXISTS analytics;
     DROP TABLE IF EXISTS analytics.restaurant_activation, analytics.cohort_activation,
-      analytics.threshold_validation, analytics.quarantine_counts;
+      analytics.threshold_validation, analytics.quarantine_counts,
+      analytics.call_list_candidates, analytics.activation_score_reasons,
+      analytics.similar_restaurants;
     CREATE TABLE analytics.restaurant_activation (
       restaurant_id text, crm_account_id text, account_manager_id text, restaurant_name text,
       city text, postal_code text, signed_on date, went_live_on date, cohort_month date,
@@ -48,6 +53,22 @@ const createMarts = async (): Promise<void> => {
     );
     CREATE TABLE analytics.quarantine_counts (
       source text, quarantine_reason text, quarantined_record_count bigint
+    );
+    CREATE TABLE analytics.call_list_candidates (
+      restaurant_id text, account_manager_id text, restaurant_name text, area text,
+      went_live_on date, days_since_live integer, activation_state text,
+      is_activation_provisional boolean, activation_score bigint, reason_count bigint,
+      commitment_ends_on date, days_left_in_commitment integer, as_of_day date
+    );
+    CREATE TABLE analytics.activation_score_reasons (
+      restaurant_id text, reason text, weight integer, explanation text, action text,
+      facts jsonb, as_of_day date
+    );
+    CREATE TABLE analytics.similar_restaurants (
+      restaurant_id text, area text, similar_restaurant_count bigint,
+      has_enough_similar_restaurants boolean, median_photo_count double precision,
+      median_weekend_slot_count double precision, median_seated_booking_count double precision,
+      as_of_day date
     );
   `);
 };
@@ -105,10 +126,50 @@ const buildFirstNightMarts = async (): Promise<void> => {
   );
 };
 
+const insertMartReasons = async (
+  reasons: ReadonlyArray<{
+    readonly restaurantId: string;
+    readonly reason: string;
+    readonly weight: number;
+  }>,
+): Promise<void> => {
+  for (const { restaurantId, reason, weight } of reasons) {
+    await pool.query(
+      `INSERT INTO analytics.activation_score_reasons
+       VALUES ($1, $2, $3, $2, 'Fix it', jsonb_build_object('weight', $3::integer), '2026-12-14')`,
+      [restaurantId, reason, weight],
+    );
+  }
+};
+
+// BO-2 is at risk: its pace is below the trajectory and it has no menu; its area has too few
+// activated restaurants to compare it with.
+const buildCallListMarts = async (): Promise<void> => {
+  await pool.query(`
+    INSERT INTO analytics.call_list_candidates VALUES (
+      'BO-2', 'AM-1', 'Chez BO-2', 'Lyon 1er', '2026-10-10', 65, 'not_activated', false, 55, 2,
+      '2027-01-01', 18, '2026-12-14'
+    );
+    INSERT INTO analytics.similar_restaurants VALUES
+      ('BO-1', 'Lyon 1er', 0, false, null, null, null, '2026-12-14'),
+      ('BO-2', 'Lyon 1er', 1, false, null, null, null, '2026-12-14');
+  `);
+  await insertMartReasons([
+    {
+      restaurantId: "BO-2",
+      reason: "booking_pace_below_trajectory",
+      weight: 40,
+    },
+    { restaurantId: "BO-2", reason: "no_menu", weight: 15 },
+  ]);
+};
+
 const rebuildMarts = async (): Promise<void> => {
   await pool.query(`
     TRUNCATE analytics.restaurant_activation, analytics.cohort_activation,
-      analytics.threshold_validation, analytics.quarantine_counts
+      analytics.threshold_validation, analytics.quarantine_counts,
+      analytics.call_list_candidates, analytics.activation_score_reasons,
+      analytics.similar_restaurants
   `);
 };
 
@@ -120,6 +181,12 @@ const readCockpit = async () => ({
   cohorts: await database.select().from(cohortActivationsTable),
   thresholdValidations: await database.select().from(thresholdValidationsTable),
   quarantineCounts: await database.select().from(quarantineCountsTable),
+  callListCandidates: await database.select().from(callListCandidatesTable),
+  reasons: await database
+    .select()
+    .from(activationScoreReasonsTable)
+    .orderBy(asc(activationScoreReasonsTable.reason)),
+  similarRestaurants: await database.select().from(similarRestaurantsTable),
   syncs: await database.select().from(syncsTable),
 });
 
@@ -131,7 +198,9 @@ beforeEach(async () => {
   await createMarts();
   await pool.query(`
     TRUNCATE cockpit.restaurant_activations, cockpit.cohort_activations,
-      cockpit.threshold_validations, cockpit.quarantine_counts, cockpit.syncs
+      cockpit.threshold_validations, cockpit.quarantine_counts, cockpit.syncs,
+      cockpit.call_list_candidates, cockpit.activation_score_reasons,
+      cockpit.similar_restaurants
   `);
 });
 
@@ -280,6 +349,81 @@ describe("Reverse ETL into the cockpit schema", () => {
       syncedAt: firstNight,
       asOfDay: "2026-12-14",
     });
+  });
+
+  it("Given call list marts, when the cockpit is synced, then it holds the candidates, the reasons of each restaurant and its similar restaurants", async () => {
+    await buildFirstNightMarts();
+    await buildCallListMarts();
+
+    await syncCockpit({
+      database,
+      clock: createTestClock({ now: firstNight }),
+    });
+
+    const cockpit = await readCockpit();
+    expect(cockpit.callListCandidates).toEqual([
+      {
+        restaurantId: "BO-2",
+        accountManagerId: "AM-1",
+        restaurantName: "Chez BO-2",
+        area: "Lyon 1er",
+        wentLiveOn: "2026-10-10",
+        daysSinceLive: 65,
+        activationState: "not_activated",
+        isActivationProvisional: false,
+        activationScore: 55,
+        reasonCount: 2,
+        commitmentEndsOn: "2027-01-01",
+        daysLeftInCommitment: 18,
+      },
+    ]);
+    expect(cockpit.reasons).toEqual([
+      {
+        restaurantId: "BO-2",
+        reason: "booking_pace_below_trajectory",
+        weight: 40,
+        explanation: "booking_pace_below_trajectory",
+        action: "Fix it",
+        facts: { weight: 40 },
+      },
+      {
+        restaurantId: "BO-2",
+        reason: "no_menu",
+        weight: 15,
+        explanation: "no_menu",
+        action: "Fix it",
+        facts: { weight: 15 },
+      },
+    ]);
+    expect(cockpit.similarRestaurants).toHaveLength(2);
+  });
+
+  it("Given synced reasons, when a restaurant fixes one of them by the next night, then only that reason is deleted", async () => {
+    await buildFirstNightMarts();
+    await buildCallListMarts();
+    await syncCockpit({
+      database,
+      clock: createTestClock({ now: firstNight }),
+    });
+    // The menu was published: only the reason of the same restaurant and code goes.
+    await pool.query(
+      "DELETE FROM analytics.activation_score_reasons WHERE reason = 'no_menu'",
+    );
+
+    const result = await syncCockpit({
+      database,
+      clock: createTestClock({ now: secondNight }),
+    });
+
+    expect(result).toMatchObject({ status: "synced", changedRowCount: 1 });
+    expect(
+      (await readCockpit()).reasons.map(({ restaurantId, reason }) => ({
+        restaurantId,
+        reason,
+      })),
+    ).toEqual([
+      { restaurantId: "BO-2", reason: "booking_pace_below_trajectory" },
+    ]);
   });
 
   it("Given no sync yet, when the last sync is read, then there is none", async () => {

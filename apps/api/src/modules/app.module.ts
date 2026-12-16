@@ -1,7 +1,7 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule, ConfigService } from "@nestjs/config";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerModule } from "@nestjs/throttler";
 
 import {
   type AppConfigService,
@@ -10,9 +10,13 @@ import {
 import { DatabaseModule } from "#src/shared/infrastructure/database/database.module";
 import { LoggerModule } from "#src/shared/infrastructure/logging/logger.module";
 import { SharedModule } from "#src/shared/infrastructure/shared.module";
+import { ApiGraphQLModule } from "#src/shared/presentation/graphql/api-graphql.module";
+import { GraphQLAwareThrottlerGuard } from "#src/shared/presentation/graphql/graphql-throttler.guard";
 import { HttpExceptionFilter } from "#src/shared/presentation/http-exception.filter";
+import { ActivationModule } from "./activation/activation.module";
 import { HealthController } from "./health/presentation/health.controller";
 import { IngestionModule } from "./ingestion/ingestion.module";
+import { PersonasModule } from "./personas/personas.module";
 
 @Module({
   imports: [
@@ -36,6 +40,9 @@ import { IngestionModule } from "./ingestion/ingestion.module";
       ],
     }),
     IngestionModule,
+    ApiGraphQLModule,
+    PersonasModule,
+    ActivationModule,
   ],
   controllers: [HealthController],
   providers: [
@@ -45,7 +52,7 @@ import { IngestionModule } from "./ingestion/ingestion.module";
     },
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: GraphQLAwareThrottlerGuard,
     },
   ],
 })

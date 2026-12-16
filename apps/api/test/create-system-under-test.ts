@@ -17,6 +17,7 @@ import {
 import type { IngestionSource } from "@workspace/ingestion-contract/import-batch";
 import { Client, Pool } from "pg";
 import request from "supertest";
+import { vi } from "vitest";
 
 import { configureApp } from "#src/app.setup";
 import { AppModule } from "#src/modules/app.module";
@@ -28,11 +29,20 @@ import {
   API_GLOBAL_PREFIX,
   HEALTH_CONTROLLER_PATH,
 } from "#src/shared/presentation/api-routes";
+import { PERSONA_HEADER } from "#src/shared/presentation/graphql/graphql-context";
 
 const healthRoute = `/${API_GLOBAL_PREFIX}/${HEALTH_CONTROLLER_PATH}`;
 const crmImportsRoute = `/${API_GLOBAL_PREFIX}/${crmImportsPath}`;
 const backOfficeEventsRoute = `/${API_GLOBAL_PREFIX}/${backOfficeEventsPath}`;
 const bookingsRoute = `/${API_GLOBAL_PREFIX}/${bookingsPath}`;
+const graphqlRoute = `/${API_GLOBAL_PREFIX}/graphql`;
+
+export type GraphQLRequest = {
+  readonly query: string;
+  readonly variables?: Record<string, unknown>;
+  // The persona picked on the demo login; none sends no header.
+  readonly persona?: string;
+};
 
 const idleConnectionPollMs = 10;
 
@@ -129,6 +139,22 @@ export const createSystemUnderTest = async ({
       );
 
       return rows[0]?.count;
+    },
+    queryGraphQL: ({ query, variables, persona }: GraphQLRequest) => {
+      const post = http().post(graphqlRoute).send({ query, variables });
+
+      return persona === undefined ? post : post.set(PERSONA_HEADER, persona);
+    },
+    // How many statements reach the database while the action runs: one per query, not per row.
+    countDatabaseQueries: async (action: () => Promise<unknown>) => {
+      const query = vi.spyOn(pool, "query");
+      try {
+        await action();
+
+        return query.mock.calls.length;
+      } finally {
+        query.mockRestore();
+      }
     },
     requestUnknownRoute: () => http().get(`/${API_GLOBAL_PREFIX}/unknown`),
     close: () => app.close(),

@@ -4,9 +4,12 @@ import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import type { Clock } from "#src/shared/application/ports/clock";
 import type { Database } from "#src/shared/infrastructure/database/database.module";
 import {
+  activationScoreReasonsTable,
+  callListCandidatesTable,
   cohortActivationsTable,
   quarantineCountsTable,
   restaurantActivationsTable,
+  similarRestaurantsTable,
   syncsTable,
   thresholdValidationsTable,
 } from "./cockpit.tables";
@@ -16,7 +19,8 @@ type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 // dbt builds the marts in this schema (dbt/profiles.yml).
 const martSchema = "analytics";
 
-// Each cockpit table copies the mart of this name; its primary key is the mart's key.
+// Each cockpit table copies the mart of this name; its primary key, of one column or more, is the
+// mart's key.
 type MartCopy = {
   readonly mart: string;
   readonly table: PgTable;
@@ -24,6 +28,9 @@ type MartCopy = {
 
 const martCopies = [
   { mart: "restaurant_activation", table: restaurantActivationsTable },
+  { mart: "call_list_candidates", table: callListCandidatesTable },
+  { mart: "activation_score_reasons", table: activationScoreReasonsTable },
+  { mart: "similar_restaurants", table: similarRestaurantsTable },
   { mart: "cohort_activation", table: cohortActivationsTable },
   { mart: "threshold_validation", table: thresholdValidationsTable },
   { mart: "quarantine_counts", table: quarantineCountsTable },
@@ -47,6 +54,22 @@ const quote = (identifier: string): string => `"${identifier}"`;
 const martTable = (mart: string): string =>
   `${quote(martSchema)}.${quote(mart)}`;
 
+const keyColumnsOf = (table: PgTable): ReadonlyArray<string> => {
+  const { name, columns, primaryKeys } = getTableConfig(table);
+  const singleKey = columns
+    .filter((column) => column.primary)
+    .map((column) => column.name);
+  const keyColumns =
+    singleKey.length > 0
+      ? singleKey
+      : (primaryKeys[0]?.columns.map((column) => column.name) ?? []);
+  if (keyColumns.length === 0) {
+    throw new Error(`The cockpit table ${name} has no primary key to sync on.`);
+  }
+
+  return keyColumns;
+};
+
 // Upserts every mart row, rewriting only the rows that differ, then deletes the rows the mart no
 // longer holds, such as a restaurant quarantined since. Returns the number of rows it changed.
 const copyMart = async (
@@ -54,23 +77,23 @@ const copyMart = async (
   { mart, table }: MartCopy,
 ): Promise<number> => {
   const { schema, name, columns: tableColumns } = getTableConfig(table);
-  const key = tableColumns.find((column) => column.primary)?.name;
-  if (key === undefined) {
-    throw new Error(`The cockpit table ${name} has no primary key to sync on.`);
-  }
+  const keys = keyColumnsOf(table).map(quote);
   const target = `${quote(schema ?? "public")}.${quote(name)}`;
   const source = martTable(mart);
   const columns = tableColumns.map((column) => quote(column.name));
   const columnList = columns.join(", ");
-  const updatedColumns = columns.filter((column) => column !== quote(key));
+  const updatedColumns = columns.filter((column) => !keys.includes(column));
   const listOf = (prefix: string): string =>
     updatedColumns.map((column) => `${prefix}.${column}`).join(", ");
+  const sameKey = keys
+    .map((key) => `mart.${key} = synced.${key}`)
+    .join(" AND ");
 
   const upserted = await transaction.execute(
     sql.raw(`
       INSERT INTO ${target} (${columnList})
       SELECT ${columnList} FROM ${source}
-      ON CONFLICT (${quote(key)}) DO UPDATE
+      ON CONFLICT (${keys.join(", ")}) DO UPDATE
       SET ${updatedColumns.map((column) => `${column} = excluded.${column}`).join(", ")}
       WHERE (${listOf(target)}) IS DISTINCT FROM (${listOf("excluded")})
     `),
@@ -78,9 +101,7 @@ const copyMart = async (
   const deleted = await transaction.execute(
     sql.raw(`
       DELETE FROM ${target} AS synced
-      WHERE NOT EXISTS (
-        SELECT 1 FROM ${source} AS mart WHERE mart.${quote(key)} = synced.${quote(key)}
-      )
+      WHERE NOT EXISTS (SELECT 1 FROM ${source} AS mart WHERE ${sameKey})
     `),
   );
 

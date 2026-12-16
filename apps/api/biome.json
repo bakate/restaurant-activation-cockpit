@@ -2,6 +2,9 @@
   "root": false,
   "$schema": "https://biomejs.dev/schemas/2.5.3/schema.json",
   "extends": ["../../biome.json"],
+  "files": {
+    "includes": ["!!schema.gql"]
+  },
   "javascript": {
     "parser": {
       "unsafeParameterDecoratorsEnabled": true

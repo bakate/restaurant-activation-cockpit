@@ -67,6 +67,13 @@ jobs:
         env:
           CI: true
 
+      # The e2e tests regenerate the SDL from the resolvers, and codegen the cockpit's types from
+      # the SDL: a contract change must be committed with the code that makes it (ADR 0002).
+      - name: Check the GraphQL contract is committed
+        run: |
+          pnpm --filter web codegen
+          git diff --exit-code -- apps/api/schema.gql apps/web/src/generated
+
       - name: Build
         run: pnpm turbo run build
 
