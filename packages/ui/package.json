@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./charts": "./src/charts.ts",
+    "./charts.css": "./src/charts.css",
     "./core": "./src/core.ts",
     "./hooks": "./src/hooks.ts",
     "./icons": "./src/icons.ts",

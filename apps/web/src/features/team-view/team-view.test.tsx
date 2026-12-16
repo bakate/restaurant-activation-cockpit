@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  isInaccessible,
+  screen,
+  within,
+} from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalePicker } from "../../shared/i18n/locale-picker";
 import {
   answerRequestsWith,
@@ -80,6 +86,7 @@ const requestBodyOf = (call: number) => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("Team follow-ups", () => {
@@ -276,7 +283,8 @@ const cohortsAnswer = graphQLAnswer({
 });
 
 const rowOf = async (month: string): Promise<HTMLElement> => {
-  const row = (await screen.findByText(month)).closest("tr");
+  const table = await screen.findByRole("table");
+  const row = (await within(table).findByText(month)).closest("tr");
   if (row === null) {
     throw new Error(`No row for ${month}.`);
   }
@@ -285,6 +293,12 @@ const rowOf = async (month: string): Promise<HTMLElement> => {
 };
 
 describe("Cohorts", () => {
+  // jsdom lays nothing out: the chart gets the size a browser would give it, or draws nothing.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, "clientHeight", "get").mockReturnValue(220);
+  });
+
   it("Given a finished cohort, when the cohorts open, then it shows its activation rate at day 37 and its final threshold validation", async () => {
     answerRequestsWith(cohortsAnswer);
 
@@ -351,7 +365,7 @@ describe("Cohorts", () => {
     expect(within(rate).queryByText(/pts$/)).toBeNull();
   });
 
-  it("Given the cohorts, when they open, then a chart captioned for a screen reader comes before the table, which keeps every figure", async () => {
+  it("Given the cohorts, when they open, then a chart of their activation rates, captioned for a screen reader, comes before the table", async () => {
     answerRequestsWith(cohortsAnswer);
 
     renderView(<Cohorts persona={claire} />);
@@ -359,11 +373,44 @@ describe("Cohorts", () => {
     const chart = await screen.findByRole("figure", {
       name: /^Taux d'activation à J37 de chaque cohorte, mois après mois/,
     });
+    expect(within(chart).getByText("Taux définitif")).toBeDefined();
+    expect(within(chart).getByText("Taux provisoire")).toBeDefined();
     expect(chart.compareDocumentPosition(screen.getByRole("table"))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(within(chart).queryByText("65 %")).toBeNull();
+  });
+
+  it("Given the cohorts, when a screen reader reads them, then it skips the chart and reads every figure in the table", async () => {
+    answerRequestsWith(cohortsAnswer);
+
+    renderView(<Cohorts persona={claire} />);
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Taux d'activation à J37/,
+    });
+    expect(isInaccessible(within(chart).getByText("Taux définitif"))).toBe(
+      true,
+    );
     expect(within(await rowOf("août 2026")).getByText("65 %")).toBeDefined();
+  });
+
+  it("Given a visitor reading English, when the cohorts open, then the chart's caption and series are in English", async () => {
+    answerRequestsWith(cohortsAnswer);
+    renderView(
+      <>
+        <LocalePicker />
+        <Cohorts persona={claire} />
+      </>,
+    );
+    await rowOf("août 2026");
+
+    fireEvent.click(screen.getByRole("radio", { name: "EN" }));
+
+    const chart = await screen.findByRole("figure", {
+      name: /^Activation rate at day 37 of each cohort, month over month/,
+    });
+    expect(within(chart).getByText("Final rate")).toBeDefined();
+    expect(within(chart).getByText("Provisional rate")).toBeDefined();
   });
 
   it("Given a visitor reading English, when the cohorts open, then a change and its screen-reader words are in English", async () => {
@@ -384,10 +431,5 @@ describe("Cohorts", () => {
     });
     expect(within(rate).getByText("65%")).toBeDefined();
     expect(within(rate).getByText("up")).toBeDefined();
-    expect(
-      screen.getByRole("figure", {
-        name: /^Activation rate at day 37 of each cohort, month over month/,
-      }),
-    ).toBeDefined();
   });
 });
