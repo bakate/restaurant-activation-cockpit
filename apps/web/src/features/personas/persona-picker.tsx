@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import {
   Alert,
   Button,
@@ -7,8 +8,7 @@ import {
   Stack,
   Text,
   Title,
-} from "@mantine/core";
-import { useQuery } from "@tanstack/react-query";
+} from "@workspace/ui/core";
 
 import { graphql } from "../../generated/graphql";
 import type { PersonaRole } from "../../generated/graphql/graphql";
@@ -49,7 +49,7 @@ export const PersonaPicker = ({
       </Stack>
       {personas.isPending ? <Loader /> : null}
       {personas.isError ? (
-        <Alert color="red" title="The personas could not be loaded">
+        <Alert color="danger" title="The personas could not be loaded">
           {personas.error.message}
         </Alert>
       ) : null}
@@ -57,7 +57,7 @@ export const PersonaPicker = ({
         ? roles.map((role) => (
             <Card key={role} withBorder>
               <Stack gap="xs">
-                <Text fw={600}>{roleLabels[role]}</Text>
+                <Text fw={600}>{roleLabels[role].other}</Text>
                 <Group gap="xs">
                   {personas.data.personas
                     .filter((persona) => persona.role === role)

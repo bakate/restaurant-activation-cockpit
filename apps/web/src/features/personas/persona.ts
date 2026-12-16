@@ -1,4 +1,5 @@
 import type { PersonaRole } from "../../generated/graphql/graphql";
+import type { Noun } from "../../shared/format";
 
 export type Persona = {
   readonly id: string;
@@ -6,12 +7,13 @@ export type Persona = {
   readonly role: PersonaRole;
 };
 
+// One persona under their name, all of them over the picker's groups.
 export const roleLabels = {
-  ACCOUNT_MANAGER: "Account managers",
-  TEAM_LEAD: "Team leads",
-  HEAD_OF_SALES: "Head of sales",
-  ONBOARDING_TEAM: "Onboarding team",
-} as const satisfies Record<PersonaRole, string>;
+  ACCOUNT_MANAGER: { one: "Account manager", other: "Account managers" },
+  TEAM_LEAD: { one: "Team lead", other: "Team leads" },
+  HEAD_OF_SALES: { one: "Head of sales", other: "Head of sales" },
+  ONBOARDING_TEAM: { one: "Onboarding team", other: "Onboarding team" },
+} as const satisfies Record<PersonaRole, Noun>;
 
 // Only the picked id is kept: the API says whose name and role it stands for (currentPersona), so
 // the cockpit never acts on a role it remembers (ADR 0005). A new key: the former one held the whole

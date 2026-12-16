@@ -1,6 +1,7 @@
-import { MantineProvider } from "@mantine/core";
-import "@mantine/core/styles.css";
+import { MantineProvider } from "@workspace/ui/core";
+import "@workspace/ui/styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cssVariablesResolver, theme } from "@workspace/ui/theme";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
@@ -21,7 +22,11 @@ if (rootElement === null) {
   createRoot(rootElement).render(
     <StrictMode>
       <QueryClientProvider client={queryClient}>
-        <MantineProvider defaultColorScheme="auto">
+        <MantineProvider
+          theme={theme}
+          cssVariablesResolver={cssVariablesResolver}
+          defaultColorScheme="auto"
+        >
           <App />
         </MantineProvider>
       </QueryClientProvider>

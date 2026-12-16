@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { describeSimilarRestaurants } from "./similar-restaurants";
 
 describe("Similar restaurants", () => {
-  it("Given enough similar restaurants, when the comparison is described, then it quotes their medians", () => {
+  it("Given enough similar restaurants, when the comparison is described, then it names the group and lists their medians", () => {
     expect(
       describeSimilarRestaurants({
         __typename: "SimilarRestaurantMedians",
@@ -13,9 +13,14 @@ describe("Similar restaurants", () => {
         medianWeekendSlotCount: 6.5,
         medianSeatedBookingCount: 18,
       }),
-    ).toBe(
-      "Activated restaurants in Lyon 1er (7) have a median of 12 photos, 6.5 weekend slots and 18 seated bookings in their first 30 days.",
-    );
+    ).toEqual({
+      caption: "Median of 7 activated restaurants in Lyon 1er, first 30 days",
+      medians: [
+        { key: "photos", label: "photos", value: "12" },
+        { key: "weekendSlots", label: "weekend slots", value: "6.5" },
+        { key: "seatedBookings", label: "seated bookings", value: "18" },
+      ],
+    });
   });
 
   it("Given too few similar restaurants, when the comparison is described, then it says so, with no number", () => {
@@ -25,6 +30,9 @@ describe("Similar restaurants", () => {
         area: "Lille",
         similarRestaurantCount: 3,
       }),
-    ).toBe("Not enough similar restaurants in Lille to compare.");
+    ).toEqual({
+      caption: "Not enough similar restaurants in Lille to compare.",
+      medians: [],
+    });
   });
 });

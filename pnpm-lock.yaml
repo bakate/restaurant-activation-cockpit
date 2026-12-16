@@ -39,6 +39,29 @@ catalogs:
     zod:
       specifier: 4.4.3
       version: 4.4.3
+  mantine9:
+    '@mantine/core':
+      specifier: 9.4.1
+      version: 9.4.1
+    '@mantine/hooks':
+      specifier: 9.4.1
+      version: 9.4.1
+    '@tabler/icons-react':
+      specifier: 3.59.0
+      version: 3.59.0
+  react19:
+    '@types/react':
+      specifier: ^19.2.0
+      version: 19.3.4
+    '@types/react-dom':
+      specifier: ^19.2.0
+      version: 19.3.0
+    react:
+      specifier: 19.2.7
+      version: 19.2.7
+    react-dom:
+      specifier: 19.2.7
+      version: 19.2.7
 
 importers:
 
@@ -220,20 +243,17 @@ importers:
 
   apps/web:
     dependencies:
-      '@mantine/core':
-        specifier: 9.4.1
-        version: 9.4.1(@mantine/hooks@9.4.1(react@19.2.7))(@types/react@19.3.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
-      '@mantine/hooks':
-        specifier: 9.4.1
-        version: 9.4.1(react@19.2.7)
       '@tanstack/react-query':
         specifier: 5.108.4
         version: 5.108.4(@types/react@19.3.4)(react@19.2.7)
+      '@workspace/ui':
+        specifier: workspace:*
+        version: link:../../packages/ui
       react:
-        specifier: 19.2.7
+        specifier: catalog:react19
         version: 19.2.7
       react-dom:
-        specifier: 19.2.7
+        specifier: catalog:react19
         version: 19.2.7(react@19.2.7)
     devDependencies:
       '@biomejs/biome':
@@ -246,10 +266,10 @@ importers:
         specifier: 7.0.0
         version: 7.0.0(graphql@16.15.0)
       '@types/react':
-        specifier: ^19.2.0
+        specifier: catalog:react19
         version: 19.3.4
       '@types/react-dom':
-        specifier: ^19.2.0
+        specifier: catalog:react19
         version: 19.3.0(@types/react@19.3.4)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
@@ -322,6 +342,43 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@types/node@26.6.12)(@vitest/coverage-v8@4.1.10)(vite@8.4.2(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.0)(yaml@2.9.1))
+
+  packages/ui:
+    dependencies:
+      '@mantine/core':
+        specifier: catalog:mantine9
+        version: 9.4.1(@mantine/hooks@9.4.1(react@19.2.7))(@types/react@19.3.4)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
+      '@mantine/hooks':
+        specifier: catalog:mantine9
+        version: 9.4.1(react@19.2.7)
+      '@tabler/icons-react':
+        specifier: catalog:mantine9
+        version: 3.59.0(react@19.2.7)
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.10
+      '@types/react':
+        specifier: catalog:react19
+        version: 19.3.4
+      '@types/react-dom':
+        specifier: catalog:react19
+        version: 19.3.0(@types/react@19.3.4)
+      '@workspace/biome-config':
+        specifier: workspace:*
+        version: link:../../tooling/biome-config
+      '@workspace/tsconfig':
+        specifier: workspace:*
+        version: link:../../tooling/typescript
+      react:
+        specifier: catalog:react19
+        version: 19.2.7
+      react-dom:
+        specifier: catalog:react19
+        version: 19.2.7(react@19.2.7)
+      typescript:
+        specifier: 'catalog:'
+        version: 6.0.3
 
   tooling/biome-config:
     devDependencies:
@@ -1909,6 +1966,14 @@ packages:
 
   '@standard-schema/spec@1.1.0':
     resolution: {integrity: sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w==}
+
+  '@tabler/icons-react@3.59.0':
+    resolution: {integrity: sha512-k/S/Zg63ev0F4OjJba7GmwYizExSORBFmE/iMf5ZJeQa8EycCoMOBWNBL8uxVDqBm2jOTY4qniOoRswVN+Cllw==}
+    peerDependencies:
+      react: '>= 16'
+
+  '@tabler/icons@3.59.0':
+    resolution: {integrity: sha512-NKtHK6GgS2Q6ZwG7PuWyW4omrB57EgxfU202OM6SH6HYff176egrf9k990Q9Ccz7FODPfEMMaA+iPqN6jNiM+w==}
 
   '@tanstack/query-core@5.108.4':
     resolution: {integrity: sha512-2Ks5dlLWz4eXJrthOyG0qW3SLt3xx0RrQmAmN0rnmogiaaOYuWiAe6HAm9KE2b2v8nig+vraNz8fsfZ6fF6zFg==}
@@ -5538,6 +5603,13 @@ snapshots:
   '@simple-libs/stream-utils@2.0.0': {}
 
   '@standard-schema/spec@1.1.0': {}
+
+  '@tabler/icons-react@3.59.0(react@19.2.7)':
+    dependencies:
+      '@tabler/icons': 3.59.0
+      react: 19.2.7
+
+  '@tabler/icons@3.59.0': {}
 
   '@tanstack/query-core@5.108.4': {}
 

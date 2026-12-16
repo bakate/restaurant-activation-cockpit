@@ -1,0 +1,39 @@
+{
+  "name": "@workspace/ui",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./core": "./src/core.ts",
+    "./hooks": "./src/hooks.ts",
+    "./icons": "./src/icons.ts",
+    "./styles.css": "./src/styles.css",
+    "./theme": "./src/theme.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "check": "biome check .",
+    "clean": "rm -rf dist coverage .turbo .cache",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mantine/core": "catalog:mantine9",
+    "@mantine/hooks": "catalog:mantine9",
+    "@tabler/icons-react": "catalog:mantine9"
+  },
+  "peerDependencies": {
+    "react": "catalog:react19",
+    "react-dom": "catalog:react19"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/react": "catalog:react19",
+    "@types/react-dom": "catalog:react19",
+    "@workspace/biome-config": "workspace:*",
+    "@workspace/tsconfig": "workspace:*",
+    "react": "catalog:react19",
+    "react-dom": "catalog:react19",
+    "typescript": "catalog:"
+  }
+}

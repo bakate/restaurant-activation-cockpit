@@ -1,7 +1,8 @@
-import { Alert, Text } from "@mantine/core";
 import { useQuery } from "@tanstack/react-query";
+import { Alert, Text } from "@workspace/ui/core";
 
 import { graphql } from "../../generated/graphql";
+import { formatDay } from "../../shared/format";
 import { executeGraphQL } from "../../shared/graphql-client";
 import type { Persona } from "../personas/persona";
 
@@ -14,12 +15,6 @@ const dataFreshnessDocument = graphql(`
     }
   }
 `);
-
-const formatDay = (day: string): string =>
-  new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "full",
-    timeZone: "UTC",
-  }).format(new Date(`${day}T00:00:00Z`));
 
 const formatInstant = (instant: string): string =>
   new Intl.DateTimeFormat("en-GB", {
@@ -48,7 +43,7 @@ export const DataFreshness = ({ persona }: { readonly persona: Persona }) => {
 
   if (dataFreshness === null) {
     return (
-      <Alert color="yellow" title="No data yet">
+      <Alert color="warning" title="No data yet">
         The nightly batch has not synced the cockpit yet.
       </Alert>
     );
@@ -61,7 +56,7 @@ export const DataFreshness = ({ persona }: { readonly persona: Persona }) => {
   }, synced ${formatInstant(dataFreshness.syncedAt)} (Paris).`;
 
   return dataFreshness.isStale ? (
-    <Alert color="orange" title="The data is more than 36 hours old">
+    <Alert color="warning" title="The data is more than 36 hours old">
       {description} A restaurant may already have fixed what its reasons say.
     </Alert>
   ) : (
