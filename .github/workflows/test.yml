@@ -126,3 +126,9 @@ jobs:
       - name: Build and test the analytics schema
         working-directory: dbt
         run: uv run dbt build
+
+      # On the empty marts: checks that the cockpit tables still match the marts' columns.
+      - name: Sync the marts to the cockpit schema
+        run: pnpm --filter api sync-cockpit
+        env:
+          DATABASE_URL: postgres://app:app@localhost:5432/app_test

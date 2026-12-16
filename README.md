@@ -16,7 +16,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 ## Status
 
-Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Then the sync copies these marts into the `cockpit` schema the API will read. Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -79,6 +79,20 @@ uv run dbt build --vars '{as_of_day: "2026-12-14"}'   # the marts as they were o
 ```
 
 The nightly batch runs `dbt build` against production after sending the day; a failed model or test fails the batch. CI runs it on an empty `raw` schema: the unit tests bring their own fixtures.
+
+## Sync the cockpit schema
+
+The in-house reverse ETL copies the four marts from `analytics` into the `cockpit` schema, which the API reads and never `analytics`. Both schemas live in the same database, so the sync is SQL that runs inside PostgreSQL: it upserts every row of each mart, rewriting only the rows that differ, and deletes the rows a mart no longer holds, in one transaction. A reader sees the previous sync until it commits; a failed statement, such as a mart row that breaks a constraint of the cockpit tables, rolls the whole sync back. Running it again on the same marts changes nothing.
+
+Each sync that changes the data records its time and the day the marts describe in `cockpit.syncs`; the last row is the date the cockpit will show.
+
+```bash
+pnpm --filter api db:migrate      # creates the cockpit schema
+pnpm --filter api sync-cockpit    # after `uv run dbt build`; DATABASE_URL from apps/api/.env
+psql "$DATABASE_URL" -c "SELECT synced_at, as_of_day FROM cockpit.syncs ORDER BY synced_at DESC LIMIT 1"
+```
+
+The nightly batch runs the sync after `dbt build`, and only when it succeeded: a failed model or test leaves the cockpit on the last successful sync. A failed sync opens or comments the same "Nightly batch failed" issue. CI runs the sync on the empty marts of its dbt job, so a mart column the cockpit tables no longer match fails the pull request.
 
 ## Deploy
 

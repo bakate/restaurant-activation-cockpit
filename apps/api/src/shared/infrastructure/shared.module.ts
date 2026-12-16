@@ -1,15 +1,7 @@
 import { Global, Module } from "@nestjs/common";
 
-import { CLOCK, type Clock } from "#src/shared/application/ports/clock";
-
-// Floored to the millisecond, as the Clock port requires.
-const systemClock: Clock = {
-  now: () =>
-    Temporal.Now.instant().round({
-      smallestUnit: "millisecond",
-      roundingMode: "floor",
-    }),
-};
+import { CLOCK } from "#src/shared/application/ports/clock";
+import { systemClock } from "./system-clock";
 
 @Global()
 @Module({
