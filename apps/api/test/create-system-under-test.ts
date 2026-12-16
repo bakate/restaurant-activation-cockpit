@@ -41,7 +41,7 @@ export type GraphQLRequest = {
   readonly query: string;
   readonly variables?: Record<string, unknown>;
   // The persona picked on the demo login; none sends no header.
-  readonly persona?: string;
+  readonly persona?: string | undefined;
 };
 
 const idleConnectionPollMs = 10;

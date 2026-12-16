@@ -17,12 +17,14 @@ import * as types from './graphql';
 type Documents = {
     "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        code\n        weight\n        explanation\n        action\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n": typeof types.CallListDocument,
     "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n": typeof types.DataFreshnessDocument,
+    "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n": typeof types.CurrentPersonaDocument,
     "\n  query Personas {\n    personas {\n      id\n      name\n      role\n    }\n  }\n": typeof types.PersonasDocument,
     "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n": typeof types.PortfolioDocument,
 };
 const documents: Documents = {
     "\n  query CallList {\n    callList {\n      activationScore\n      commitmentEndsOn\n      daysLeftInCommitment\n      restaurant {\n        id\n        name\n        city\n        daysSinceLive\n        seatedBookingCount\n        isActivationProvisional\n      }\n      reasons {\n        code\n        weight\n        explanation\n        action\n      }\n      similarRestaurants {\n        __typename\n        ... on SimilarRestaurantMedians {\n          area\n          similarRestaurantCount\n          medianPhotoCount\n          medianWeekendSlotCount\n          medianSeatedBookingCount\n        }\n        ... on NotEnoughSimilarRestaurants {\n          area\n          similarRestaurantCount\n        }\n      }\n    }\n  }\n": types.CallListDocument,
     "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n": types.DataFreshnessDocument,
+    "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n": types.CurrentPersonaDocument,
     "\n  query Personas {\n    personas {\n      id\n      name\n      role\n    }\n  }\n": types.PersonasDocument,
     "\n  query Portfolio {\n    portfolio {\n      id\n      name\n      city\n      wentLiveOn\n      seatedBookingCount\n      activationState\n      isActivationProvisional\n      isChurned\n    }\n  }\n": types.PortfolioDocument,
 };
@@ -35,6 +37,10 @@ export function graphql(source: "\n  query CallList {\n    callList {\n      act
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */
 export function graphql(source: "\n  query DataFreshness {\n    dataFreshness {\n      syncedAt\n      asOfDay\n      isStale\n    }\n  }\n"): typeof import('./graphql').DataFreshnessDocument;
+/**
+ * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
+ */
+export function graphql(source: "\n  query CurrentPersona {\n    currentPersona {\n      id\n      name\n      role\n    }\n  }\n"): typeof import('./graphql').CurrentPersonaDocument;
 /**
  * The graphql function is used to parse GraphQL queries into a document that can be used by GraphQL clients.
  */

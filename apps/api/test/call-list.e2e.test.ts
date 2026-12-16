@@ -275,6 +275,36 @@ describe("Demo login", () => {
     });
   });
 
+  it("Given a persona picked earlier, when the cockpit asks who it acts as, then the API answers with that persona's name and role", async () => {
+    const { body } = await system.queryGraphQL({
+      query: "{ currentPersona { id name role } }",
+      persona: hugo,
+    });
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.currentPersona).toEqual({
+      id: hugo,
+      name: "Hugo Martin",
+      role: "ACCOUNT_MANAGER",
+    });
+  });
+
+  it.each([
+    ["a persona the roster no longer knows", "account-manager-99"],
+    ["no persona", undefined],
+  ])(
+    "Given %s, when the cockpit asks who it acts as, then the API answers none, so the visitor picks again",
+    async (_, persona) => {
+      const { body } = await system.queryGraphQL({
+        query: "{ currentPersona { id } }",
+        persona,
+      });
+
+      expect(body.errors).toBeUndefined();
+      expect(body.data.currentPersona).toBeNull();
+    },
+  );
+
   it("Given no persona, when the call list is read, then the request is refused as unauthenticated", async () => {
     await seedPortfolios();
 

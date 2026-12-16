@@ -29,6 +29,11 @@ export type DataFreshnessQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type DataFreshnessQuery = { dataFreshness: { syncedAt: string, asOfDay: string | null, isStale: boolean } | null };
 
+export type CurrentPersonaQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type CurrentPersonaQuery = { currentPersona: { id: string, name: string, role: PersonaRole } | null };
+
 export type PersonasQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -104,6 +109,15 @@ export const DataFreshnessDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<DataFreshnessQuery, DataFreshnessQueryVariables>;
+export const CurrentPersonaDocument = new TypedDocumentString(`
+    query CurrentPersona {
+  currentPersona {
+    id
+    name
+    role
+  }
+}
+    `) as unknown as TypedDocumentString<CurrentPersonaQuery, CurrentPersonaQueryVariables>;
 export const PersonasDocument = new TypedDocumentString(`
     query Personas {
   personas {

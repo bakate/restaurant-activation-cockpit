@@ -13,25 +13,26 @@ export const roleLabels = {
   ONBOARDING_TEAM: "Onboarding team",
 } as const satisfies Record<PersonaRole, string>;
 
-const storageKey = "cockpit.persona";
+// Only the picked id is kept: the API says whose name and role it stands for (currentPersona), so
+// the cockpit never acts on a role it remembers (ADR 0005). A new key: the former one held the whole
+// persona.
+const storageKey = "cockpit.persona-id";
 
 // The picked persona survives a reload. Storage can be missing or blocked: the picker shows then.
-export const readStoredPersona = (): Persona | undefined => {
+export const readStoredPersonaId = (): string | undefined => {
   try {
-    const stored = localStorage.getItem(storageKey);
-
-    return stored === null ? undefined : (JSON.parse(stored) as Persona);
+    return localStorage.getItem(storageKey) ?? undefined;
   } catch {
     return undefined;
   }
 };
 
-export const storePersona = (persona: Persona | undefined): void => {
+export const storePersonaId = (personaId: string | undefined): void => {
   try {
-    if (persona === undefined) {
+    if (personaId === undefined) {
       localStorage.removeItem(storageKey);
     } else {
-      localStorage.setItem(storageKey, JSON.stringify(persona));
+      localStorage.setItem(storageKey, personaId);
     }
   } catch {
     // A blocked storage only costs the persona at the next reload.

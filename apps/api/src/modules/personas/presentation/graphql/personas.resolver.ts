@@ -1,6 +1,7 @@
-import { Query, Resolver } from "@nestjs/graphql";
+import { Context, Query, Resolver } from "@nestjs/graphql";
 
 import { personas } from "#src/modules/personas/domain/persona";
+import type { GraphQLRequestContext } from "#src/shared/presentation/graphql/graphql-context";
 import { PersonaType, toPersonaType } from "./persona.types";
 import { AllowedToAnyone } from "./persona-access";
 
@@ -12,5 +13,19 @@ export class PersonasResolver {
   @AllowedToAnyone()
   personas(): Array<PersonaType> {
     return personas.map(toPersonaType);
+  }
+
+  // The cockpit keeps only the picked id: the API says whose name and role it stands for, and
+  // null for an id it does not know, so the visitor picks again (ADR 0005).
+  @Query(() => PersonaType, {
+    nullable: true,
+    description:
+      "The persona of the x-demo-persona header. Null when the header is missing or names no persona.",
+  })
+  @AllowedToAnyone()
+  currentPersona(
+    @Context() { persona }: GraphQLRequestContext,
+  ): PersonaType | null {
+    return persona === undefined ? null : toPersonaType(persona);
   }
 }
