@@ -112,6 +112,7 @@ export const createFrench = (format: Format) => {
       portfolio: "Portefeuille",
       team: "Équipe",
       cohorts: "Cohortes",
+      dataQuality: "Qualité des données",
     },
     activation: {
       states: {
@@ -355,6 +356,39 @@ export const createFrench = (format: Format) => {
         caption:
           "Taux d'activation à J37 de chaque cohorte, mois après mois ; en pointillé, un taux provisoire. Le tableau ci-dessous donne chaque chiffre.",
         series: { final: "Taux définitif", provisional: "Taux provisoire" },
+      },
+    },
+    dataQuality: {
+      loading: "Chargement de la qualité des données",
+      loadError: "La qualité des données n'a pas pu être chargée",
+      intro:
+        "Les enregistrements qu'aucun restaurant du back-office n'identifie avec certitude sont en quarantaine : ils ne comptent dans aucun indicateur, ni liste d'appels ni cohorte. Chaque nuit, ceux qui correspondent enfin à un restaurant en sortent.",
+      total: "Enregistrements en quarantaine",
+      noDataTitle: "Pas encore de données",
+      noDataBody: "Le batch de nuit n'a pas encore synchronisé le cockpit.",
+      columns: {
+        source: "Source",
+        reason: "Raison",
+        records: "Enregistrements",
+      },
+      sources: { crm: "CRM" },
+      reasons: {
+        missing_back_office_id: {
+          label: "ID back-office manquant",
+          hint: "La signature CRM ne donne aucun ID back-office.",
+        },
+        unknown_back_office_id: {
+          label: "ID back-office inconnu",
+          hint: "La signature CRM donne un ID que le back-office n'envoie jamais, souvent une faute de frappe.",
+        },
+        re_signature: {
+          label: "Re-signature",
+          hint: "Un restaurant résilié revient sous un nouveau compte CRM : il ne reprend pas l'historique de l'ancien.",
+        },
+        crm_duplicate: {
+          label: "Doublon CRM",
+          hint: "Un second compte CRM pour un restaurant encore sous contrat : le même contrat saisi deux fois.",
+        },
       },
     },
   };

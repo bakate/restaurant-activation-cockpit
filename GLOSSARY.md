@@ -168,15 +168,23 @@ The identifier a source gives each record. With the source, it identifies the re
 ## Identity
 
 **Quarantine**:
-The CRM signatures dbt cannot match to exactly one back-office restaurant, set aside with their reason every night until they match (ADR 0003). A quarantined signature counts in no metric.
+The CRM signatures dbt cannot match to exactly one back-office restaurant, set aside with their reason every night until they match (ADR 0003). A quarantined signature counts in no metric. The data quality panel shows how many are quarantined per source and reason.
+_French_: Quarantaine
+
+**Missing back-office ID**:
+A CRM signature that gives no back-office ID: nothing tells which back-office restaurant it is.
+_French_: ID back-office manquant
 
 **Unknown back-office ID**:
 A CRM signature naming a back-office ID the back-office never sends, usually a typo. The restaurant exists in the back-office under its own ID.
+_French_: ID back-office inconnu
 
 **Re-signature**:
 A new CRM account signed for a back-office restaurant whose earlier account was cancelled before it: a churned restaurant coming back. Its commitment must not inherit the earlier account's history.
+_French_: Re-signature
 _Avoid_: renewal, reactivation
 
 **CRM duplicate**:
 A second CRM account signed for a back-office restaurant whose earlier account is still under contract: the same deal entered twice, sometimes days later and with a different spelling. What tells it from a re-signature is only whether the earlier account was cancelled before the later signature.
+_French_: Doublon CRM
 _Avoid_: duplicate (alone: a duplicate is a record received twice under one idempotency key)

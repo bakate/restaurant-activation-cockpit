@@ -11,6 +11,7 @@ import {
 } from "#src/modules/activation/domain/blocked-restaurant";
 import type { CallListCandidate } from "#src/modules/activation/domain/call-list";
 import type { Cohort } from "#src/modules/activation/domain/cohort";
+import type { QuarantineCount } from "#src/modules/activation/domain/quarantine";
 import type {
   Reason,
   ReasonCatalogEntry,
@@ -23,6 +24,7 @@ import {
   blockedRestaurantsTable,
   callListCandidatesTable,
   cohortActivationsTable,
+  quarantineCountsTable,
   restaurantActivationsTable,
   similarRestaurantsTable,
   thresholdValidationsTable,
@@ -270,6 +272,10 @@ export class DrizzleActivationReadModel implements ActivationReadModel {
       .where(inArray(similarRestaurantsTable.restaurantId, [...restaurantIds]));
 
     return rows.map(toSimilarRestaurants);
+  }
+
+  quarantineCounts(): Promise<Array<QuarantineCount>> {
+    return this.database.select().from(quarantineCountsTable);
   }
 
   lastSync(): Promise<LastSync | undefined> {

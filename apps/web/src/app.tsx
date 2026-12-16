@@ -21,6 +21,7 @@ import {
 import { BlockedRestaurants } from "./features/blocked-restaurants/blocked-restaurants";
 import { CallList, useCallList } from "./features/call-list/call-list";
 import { DataFreshness } from "./features/data-freshness/data-freshness";
+import { DataQuality } from "./features/data-quality/data-quality";
 import { useCurrentPersona } from "./features/personas/current-persona";
 import {
   type Persona,
@@ -85,7 +86,8 @@ const AccountManagerViews = ({ persona }: { readonly persona: Persona }) => {
 };
 
 // What a team lead and the head of sales read: the follow-ups of each account manager of the
-// teams they manage, and the cohorts. The API scopes the teams to the persona.
+// teams they manage, the cohorts, and the quarantine those figures leave out. The API scopes the
+// teams to the persona.
 const ManagerViews = ({ persona }: { readonly persona: Persona }) => {
   const { t } = useI18n();
 
@@ -94,6 +96,7 @@ const ManagerViews = ({ persona }: { readonly persona: Persona }) => {
       <Tabs.List>
         <Tabs.Tab value="team">{t.tabs.team}</Tabs.Tab>
         <Tabs.Tab value="cohorts">{t.tabs.cohorts}</Tabs.Tab>
+        <Tabs.Tab value="data-quality">{t.tabs.dataQuality}</Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="team" pt="md">
         <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
@@ -107,6 +110,11 @@ const ManagerViews = ({ persona }: { readonly persona: Persona }) => {
           >
             <Cohorts persona={persona} />
           </Suspense>
+        </ErrorBoundary>
+      </Tabs.Panel>
+      <Tabs.Panel value="data-quality" pt="md">
+        <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
+          <DataQuality persona={persona} />
         </ErrorBoundary>
       </Tabs.Panel>
     </Tabs>

@@ -1,6 +1,7 @@
 import type { BlockedRestaurant } from "#src/modules/activation/domain/blocked-restaurant";
 import type { CallListCandidate } from "#src/modules/activation/domain/call-list";
 import type { Cohort } from "#src/modules/activation/domain/cohort";
+import type { QuarantineCount } from "#src/modules/activation/domain/quarantine";
 import type {
   Reason,
   ReasonCatalogEntry,
@@ -37,6 +38,8 @@ export type ActivationReadModel = {
   similarRestaurantsOf(
     restaurantIds: ReadonlyArray<string>,
   ): Promise<Array<SimilarRestaurants>>;
+  // Every quarantine reason of every source, even at zero. In no particular order.
+  quarantineCounts(): Promise<Array<QuarantineCount>>;
   lastSync(): Promise<LastSync | undefined>;
 };
 

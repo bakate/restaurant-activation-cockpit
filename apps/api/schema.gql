@@ -330,6 +330,24 @@ type ProvisionalActivationLostReason implements Reason {
   weight: Int!
 }
 
+"""
+The records of one source quarantined for one reason: they count in no metric (ADR 0003).
+"""
+type QuarantineCount {
+  """
+  The reason's code, such as missing_back_office_id. dbt's quarantine_reasons seed lists them.
+  """
+  quarantineReason: String!
+
+  """
+  Counted over every record received so far; zero when none is quarantined for this reason.
+  """
+  quarantinedRecordCount: Int!
+
+  """The source's code, such as crm."""
+  source: String!
+}
+
 type Query {
   """
   Every blocked restaurant, the longest since its signature first, with what its profile misses. Not capped.
@@ -366,6 +384,11 @@ type Query {
   Every live restaurant the account manager owns, activated or not, by name.
   """
   portfolio: [Restaurant!]!
+
+  """
+  The records quarantined per source and reason, every reason even at zero, the most quarantined first. Empty before the first sync.
+  """
+  quarantineCounts: [QuarantineCount!]!
 
   """
   The teams the persona manages, each account manager with their at-risk restaurants followed up within 7 days and overdue. A team lead reads their team; the head of sales, both.
