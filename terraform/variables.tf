@@ -34,3 +34,21 @@ variable "mistral_api_key" {
   default     = ""
   sensitive   = true
 }
+
+variable "grafana_stack_slug" {
+  description = "Grafana Cloud stack slug, unique across Grafana Cloud: its URL is https://<slug>.grafana.net."
+  type        = string
+  default     = "restaurantactivation"
+}
+
+variable "grafana_region" {
+  description = "Grafana Cloud region, close to the Render and Neon regions."
+  type        = string
+  default     = "prod-eu-west-2"
+}
+
+variable "alert_email" {
+  description = "Where the nightly batch alerts are sent. Set it in the environment (TF_VAR_alert_email), never in the repository."
+  type        = string
+  sensitive   = true
+}

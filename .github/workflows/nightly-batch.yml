@@ -162,6 +162,50 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: pnpm --filter api sync-cockpit
 
+  # Sends each step's duration and outcome to Grafana Cloud, whatever they were, as GitHub timed
+  # them: the dashboard shows the nightly runs, and an alert fires on a failed one.
+  report-telemetry:
+    needs: [simulate-day, build-analytics, sync-cockpit]
+    if: always()
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7 # v7 supports SHA-256 repositories, like this one
+
+      # Before setup-node: Node 25 and later no longer ship Corepack. The version comes from packageManager.
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+
+      - name: Install the API's dependencies
+        run: pnpm install --frozen-lockfile --filter "api..."
+
+      # The day is empty when the run failed before picking it: today in Paris, as it would have.
+      - name: Report the run to Grafana Cloud
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          DAY: ${{ needs.simulate-day.outputs.day }}
+          OTEL_EXPORTER_OTLP_ENDPOINT: ${{ vars.OTEL_EXPORTER_OTLP_ENDPOINT }}
+          OTEL_EXPORTER_OTLP_HEADERS: ${{ secrets.OTEL_EXPORTER_OTLP_HEADERS }}
+        run: >-
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs"
+          | pnpm --filter api report-nightly-batch --day "${DAY:-$(TZ=Europe/Paris date +%F)}"
+
   # On top of GitHub's email: one open issue gathers the failures until someone closes it.
   report-failure:
     needs: [simulate-day, build-analytics, sync-cockpit]

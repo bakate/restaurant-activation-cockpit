@@ -1,4 +1,6 @@
 import "reflect-metadata";
+// First: the SDK patches the libraries the imports below load.
+import "./instrumentation";
 
 import { ConfigService } from "@nestjs/config";
 import { NestFactory } from "@nestjs/core";

@@ -52,7 +52,7 @@ pnpm --filter api backfill --seed 42 --to 2026-12-13   # from the first day of t
 In production, both run from GitHub Actions in the `production` environment, which holds the `API_URL` variable (`terraform output -raw api_url`) and the `DATABASE_URL` secret:
 
 - `backfill.yml`, run by hand, from the first day of the history to the day before the first nightly run. A day the nightly batch missed for more than a day is caught up here too: sent to the API days later, its late statuses would be rejected.
-- `nightly-batch.yml`, every night. A failure opens a "Nightly batch failed" issue, or comments the open one, on top of GitHub's email.
+- `nightly-batch.yml`, every night. A failure opens a "Nightly batch failed" issue, or comments the open one, on top of GitHub's email. Its last job reports each step's duration and outcome to Grafana Cloud, which alerts on a failed run (see "Observe").
 
 A rejected record fails either run. The generator never sends an invalid record, so a rejection is an idempotency key conflict: the stored history was made by another version of the generator. A change that only adds records, drawn after every earlier draw, such as the `bank-details-added` events, leaves the stored history as it was: running the backfill again sends the new records and reports the others as duplicates. **Any other change of the generator after a backfill means resetting `raw` and backfilling again:**
 
@@ -154,18 +154,32 @@ curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-dem
   -d '{"query":"query($id: ID!) { emailDraft(restaurantId: $id) { __typename ... on EmailDraft { subject body } } }","variables":{"id":"<restaurant id>"}}'
 ```
 
+## Observe
+
+The API and the nightly batch send OpenTelemetry traces and metrics to Grafana Cloud, on its free plan (ADR 0007). Each GraphQL request's span is named after its operation (`query CallList`), each ingestion request's after its route (`POST /api/ingestion/bookings`), with the database queries beneath; Render's health probes send nothing. Only the attributes of an allowlist leave the process: never a note, a persona, or the address or browser of a caller.
+
+The nightly batch's last job reads the run's jobs from GitHub and sends one trace per run, a span per step with the times GitHub measured, and gauges of each step's duration and outcome. The "Nightly batch" dashboard shows the last run, each step's outcome and duration per night, and the runs as traces. Grafana emails an alert when the last run failed, and when no run has reported for 26 hours.
+
+```bash
+OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 pnpm --filter api dev    # any OTLP receiver; unset, the API sends nothing
+gh api repos/bakate/restaurant-activation-cockpit/actions/runs/<run id>/attempts/1/jobs \
+  | pnpm --filter api report-nightly-batch --day 2027-03-02                 # reports a past run; needs the same variables
+```
+
 ## Deploy
 
-Terraform provisions the Neon project and the Render web service, on free plans only. The state lives in HCP Terraform, in the `restaurant-activation-cockpit` workspace of the `teranga_pulse` organization, set to local execution mode.
+Terraform provisions the Neon project, the Render web service and the Grafana Cloud stack with its dashboard and alerts, on free plans only. The state lives in HCP Terraform, in the `restaurant-activation-cockpit` workspace of the `teranga_pulse` organization, set to local execution mode.
 
 ```bash
 cd terraform
-set -a; source .env; set +a   # NEON_API_KEY, RENDER_API_KEY, RENDER_OWNER_ID (terraform/.env is git-ignored)
+set -a; source .env; set +a   # NEON_API_KEY, RENDER_API_KEY, RENDER_OWNER_ID, GRAFANA_CLOUD_ACCESS_POLICY_TOKEN, TF_VAR_alert_email (terraform/.env is git-ignored)
 terraform login       # once
 terraform init
 terraform apply       # then: curl "$(terraform output -raw api_health_url)"
-terraform destroy     # removes both
+terraform destroy     # removes everything
 ```
+
+The Grafana Cloud token needs the `stacks`, `accesspolicies` and `stack-service-accounts` scopes. The dashboards and alerts are created through the stack's own API, with a service account token Terraform creates: if the first plan cannot configure that provider before the stack exists, apply `-target=grafana_cloud_stack_service_account_token.terraform` once, then everything. The nightly batch sends its telemetry from the `production` environment on GitHub, which also holds the `OTEL_EXPORTER_OTLP_ENDPOINT` variable (`terraform output -raw otlp_endpoint`) and the `OTEL_EXPORTER_OTLP_HEADERS` secret (`terraform output -raw otlp_headers`); the API receives both through a Render environment group.
 
 Netlify builds the cockpit from `netlify.toml` and proxies `/api/*` to the Render service, so the browser calls the API on the same origin. The Netlify site is linked to the repository once, in Netlify's UI, on the free plan.
 

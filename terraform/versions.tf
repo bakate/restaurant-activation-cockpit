@@ -13,6 +13,11 @@ terraform {
   }
 
   required_providers {
+    grafana = {
+      source  = "grafana/grafana"
+      version = "~> 5.3"
+    }
+
     neon = {
       source = "neondatabase/neon"
       # Beta provider: Terraform installs a pre-release only when it is pinned exactly.
