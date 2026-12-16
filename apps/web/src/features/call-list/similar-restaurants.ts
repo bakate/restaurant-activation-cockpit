@@ -1,16 +1,12 @@
 import type { CallListQuery } from "../../generated/graphql/graphql";
-import { formatMedian } from "../../shared/format";
+import type { Messages } from "../../shared/i18n/fr";
 
 export type SimilarRestaurants =
   CallListQuery["callList"][number]["similarRestaurants"];
 
 export type MedianKey = "photos" | "weekendSlots" | "seatedBookings";
 
-export type Median = {
-  readonly key: MedianKey;
-  readonly label: string;
-  readonly value: string;
-};
+export type Median = { readonly key: MedianKey; readonly text: string };
 
 export type SimilarRestaurantsComparison = {
   readonly caption: string;
@@ -20,29 +16,34 @@ export type SimilarRestaurantsComparison = {
 // What an account manager can say about what works nearby: medians only, never a restaurant.
 export const describeSimilarRestaurants = (
   similarRestaurants: SimilarRestaurants,
-): SimilarRestaurantsComparison =>
-  similarRestaurants.__typename === "SimilarRestaurantMedians"
+  t: Messages,
+): SimilarRestaurantsComparison => {
+  const words = t.callList.similarRestaurants;
+
+  return similarRestaurants.__typename === "SimilarRestaurantMedians"
     ? {
-        caption: `Median of ${similarRestaurants.similarRestaurantCount} activated restaurants in ${similarRestaurants.area}, first 30 days`,
+        caption: words.caption({
+          count: similarRestaurants.similarRestaurantCount,
+          area: similarRestaurants.area,
+        }),
         medians: [
           {
             key: "photos",
-            label: "photos",
-            value: formatMedian(similarRestaurants.medianPhotoCount),
+            text: words.medians.photos(similarRestaurants.medianPhotoCount),
           },
           {
             key: "weekendSlots",
-            label: "weekend slots",
-            value: formatMedian(similarRestaurants.medianWeekendSlotCount),
+            text: words.medians.weekendSlots(
+              similarRestaurants.medianWeekendSlotCount,
+            ),
           },
           {
             key: "seatedBookings",
-            label: "seated bookings",
-            value: formatMedian(similarRestaurants.medianSeatedBookingCount),
+            text: words.medians.seatedBookings(
+              similarRestaurants.medianSeatedBookingCount,
+            ),
           },
         ],
       }
-    : {
-        caption: `Not enough similar restaurants in ${similarRestaurants.area} to compare.`,
-        medians: [],
-      };
+    : { caption: words.notEnough(similarRestaurants.area), medians: [] };
+};

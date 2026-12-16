@@ -39,6 +39,7 @@ const reason = (
   weight,
   explanation: `${code} explained`,
   action: `Fix ${code}`,
+  facts: { kind: "other" },
 });
 
 const notEnoughSimilar = (restaurantId: string): SimilarRestaurants => ({

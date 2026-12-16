@@ -1,0 +1,138 @@
+import type { Format } from "../format";
+import type { Messages } from "./fr";
+
+// dbt's English text is the reference for the reasons: same words, put together from the facts.
+export const createEnglish = (format: Format): Messages => {
+  const nouns = {
+    day: { one: "day", other: "days" },
+    restaurant: { one: "restaurant", other: "restaurants" },
+    seatedBooking: { one: "seated booking", other: "seated bookings" },
+    photo: { one: "photo", other: "photos" },
+    weekendSlot: { one: "weekend slot", other: "weekend slots" },
+    lateNoShow: { one: "late no-show", other: "late no-shows" },
+    dayLeft: { one: "day left", other: "days left" },
+  };
+
+  return {
+    nouns,
+    localeNames: { fr: "Français", en: "English" },
+    localePicker: { label: "Language" },
+    failures: {
+      retry: "Try again",
+      reload: "Reload the page",
+      kinds: {
+        unreachable:
+          "The API does not answer. On Render's free plan it wakes up in about a minute: try again.",
+        unauthenticated:
+          "The API no longer knows this persona. Switch persona.",
+        forbidden: "This persona's role gives no access to this view.",
+        unexpected:
+          "Something unexpected went wrong. Try again; if it lasts, it is in the API's logs.",
+      },
+      viewCrashTitle: "This view ran into an error",
+      viewCrashBody:
+        "The rest of the cockpit works. Try to show this view again.",
+      appCrashTitle: "The cockpit ran into an error",
+      appCrashBody: "Reload the page to start afresh.",
+    },
+    personas: {
+      title: "Activation cockpit",
+      intro:
+        "Pick a persona to see the cockpit as they do. Tablée, its people and its restaurants are fictional.",
+      loadError: "The personas could not be loaded",
+      currentLoadError: "Your persona could not be loaded",
+      switch: "Switch persona",
+      roles: {
+        ACCOUNT_MANAGER: { one: "Account manager", other: "Account managers" },
+        TEAM_LEAD: { one: "Team lead", other: "Team leads" },
+        HEAD_OF_SALES: { one: "Head of sales", other: "Head of sales" },
+        ONBOARDING_TEAM: { one: "Onboarding team", other: "Onboarding team" },
+      },
+      roleViewLater: "The view of this role comes with a later milestone.",
+    },
+    dataFreshness: {
+      noDataTitle: "No data yet",
+      noDataBody: "The nightly batch has not synced the cockpit yet.",
+      description: ({ asOfDay, syncedAt }) =>
+        `Data of ${asOfDay === null ? "an empty sync" : format.day(asOfDay)}, synced ${format.instant(syncedAt)} (Paris).`,
+      staleTitle: "The data is more than 36 hours old",
+      staleBody: "A restaurant may already have fixed what its reasons say.",
+    },
+    tabs: { callList: "Call list", portfolio: "Portfolio" },
+    activation: {
+      states: { ACTIVATED: "Activated", NOT_ACTIVATED: "Not activated" },
+      churned: "Churned",
+      provisional: "Provisional",
+      provisionalHint:
+        "Provisional: a late no-show can still change it until day 37",
+    },
+    callList: {
+      loading: "Loading the call list",
+      loadError: "The call list could not be loaded",
+      emptyTitle: "No restaurant to call",
+      emptyBody: "No restaurant of your portfolio is at risk.",
+      liveFor: (days) => `Live for ${format.count(days, nouns.day)}`,
+      seatedBookings: (count) => format.count(count, nouns.seatedBooking),
+      daysLeft: (days) => format.count(days, nouns.dayLeft),
+      score: (score) => `Score ${score}`,
+      why: "Why: ",
+      similarRestaurants: {
+        caption: ({ count, area }) =>
+          `Median of ${format.count(count, { one: "activated restaurant", other: "activated restaurants" })} in ${area}, first 30 days`,
+        notEnough: (area) =>
+          `Not enough similar restaurants in ${area} to compare.`,
+        medians: {
+          photos: (value) => format.count(value, nouns.photo),
+          weekendSlots: (value) => format.count(value, nouns.weekendSlot),
+          seatedBookings: (value) => format.count(value, nouns.seatedBooking),
+        },
+      },
+    },
+    reasons: {
+      bookingPaceBelowTrajectory: (facts) => ({
+        explanation: `${format.count(facts.seatedBookingCount, nouns.seatedBooking)} in ${format.count(facts.daysIntoWindow, nouns.day)}, ${format.number(facts.expectedSeatedBookingCount)} expected on the way to ${facts.activationSeatedBookingThreshold} by day ${facts.activationWindowDays}`,
+        action:
+          "Find the seated bookings still needed: open weekend slots, complete the profile",
+      }),
+      provisionalActivationLost: (facts) => ({
+        explanation: `Back to ${format.count(facts.seatedBookingCount, nouns.seatedBooking)}, under ${facts.activationSeatedBookingThreshold}, after ${format.count(facts.lateNoShowCount, nouns.lateNoShow)}`,
+        action:
+          "Ask how no-shows are handled: reminders, confirmations, a deposit policy",
+      }),
+      noWeekendSlotsOpen: {
+        explanation: "No weekend slots open",
+        action: "Ask to open Friday evening and weekend slots",
+      },
+      noMenu: {
+        explanation: "No menu published",
+        action: "Ask for the menu, with prices",
+      },
+      noPhotos: {
+        explanation: "No photos on the profile",
+        action: "Ask for photos of the dining room and of a few dishes",
+      },
+    },
+    portfolio: {
+      loading: "Loading the portfolio",
+      loadError: "The portfolio could not be loaded",
+      searchLabel: "Search a restaurant",
+      searchPlaceholder: "Search a restaurant or a city",
+      noMatchTitle: "No restaurant found",
+      noMatchBody: "No restaurant matches this search.",
+      restaurantCount: (count) => format.count(count, nouns.restaurant),
+      groups: {
+        all: "All",
+        not_activated: "Not activated",
+        activated: "Activated",
+        churned: "Churned",
+      },
+      columns: {
+        restaurant: "Restaurant",
+        city: "City",
+        liveSince: "Live since",
+        seatedBookings: "Seated bookings",
+        activation: "Activation",
+      },
+    },
+  };
+};

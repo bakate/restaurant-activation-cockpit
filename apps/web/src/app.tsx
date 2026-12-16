@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  Alert,
   Badge,
   Button,
   Container,
@@ -19,11 +18,14 @@ import { useCurrentPersona } from "./features/personas/current-persona";
 import {
   type Persona,
   readStoredPersonaId,
-  roleLabels,
   storePersonaId,
 } from "./features/personas/persona";
 import { PersonaPicker } from "./features/personas/persona-picker";
 import { Portfolio, usePortfolio } from "./features/portfolio/portfolio";
+import { ErrorBoundary } from "./shared/feedback/error-boundary";
+import { LoadFailure, ViewCrash } from "./shared/feedback/feedback";
+import { useI18n } from "./shared/i18n/i18n";
+import { LocalePicker } from "./shared/i18n/locale-picker";
 
 // A count once its view has loaded: both queries start with the page, so switching tabs is instant.
 const TabCount = ({ count }: { readonly count: number | undefined }) =>
@@ -34,6 +36,7 @@ const TabCount = ({ count }: { readonly count: number | undefined }) =>
   );
 
 const AccountManagerViews = ({ persona }: { readonly persona: Persona }) => {
+  const { t } = useI18n();
   const callList = useCallList(persona);
   const portfolio = usePortfolio(persona);
 
@@ -44,20 +47,24 @@ const AccountManagerViews = ({ persona }: { readonly persona: Persona }) => {
           value="call-list"
           rightSection={<TabCount count={callList.data?.callList.length} />}
         >
-          Call list
+          {t.tabs.callList}
         </Tabs.Tab>
         <Tabs.Tab
           value="portfolio"
           rightSection={<TabCount count={portfolio.data?.portfolio.length} />}
         >
-          Portfolio
+          {t.tabs.portfolio}
         </Tabs.Tab>
       </Tabs.List>
       <Tabs.Panel value="call-list" pt="md">
-        <CallList persona={persona} />
+        <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
+          <CallList persona={persona} />
+        </ErrorBoundary>
       </Tabs.Panel>
       <Tabs.Panel value="portfolio" pt="md">
-        <Portfolio persona={persona} />
+        <ErrorBoundary fallback={(reset) => <ViewCrash onRetry={reset} />}>
+          <Portfolio persona={persona} />
+        </ErrorBoundary>
       </Tabs.Panel>
     </Tabs>
   );
@@ -72,6 +79,7 @@ const PersonaCockpit = ({
   readonly personaId: string;
   readonly onSwitch: () => void;
 }) => {
+  const { t } = useI18n();
   const currentPersona = useCurrentPersona(personaId);
   const isUnknown = currentPersona.data?.currentPersona === null;
 
@@ -86,9 +94,11 @@ const PersonaCockpit = ({
   }
   if (currentPersona.isError) {
     return (
-      <Alert color="red" title="The persona could not be loaded">
-        {currentPersona.error.message}
-      </Alert>
+      <LoadFailure
+        title={t.personas.currentLoadError}
+        error={currentPersona.error}
+        onRetry={() => currentPersona.refetch()}
+      />
     );
   }
 
@@ -106,20 +116,21 @@ const PersonaCockpit = ({
             {persona.name}
           </Title>
           <Text size="sm" c="dimmed">
-            {roleLabels[persona.role].one}
+            {t.personas.roles[persona.role].one}
           </Text>
         </Stack>
-        <Button variant="subtle" onClick={onSwitch}>
-          Switch persona
-        </Button>
+        <Group gap="sm">
+          <LocalePicker />
+          <Button variant="subtle" onClick={onSwitch}>
+            {t.personas.switch}
+          </Button>
+        </Group>
       </Group>
       <DataFreshness persona={persona} />
       {persona.role === "ACCOUNT_MANAGER" ? (
         <AccountManagerViews persona={persona} />
       ) : (
-        <Text c="dimmed">
-          The view of this role comes with a later milestone.
-        </Text>
+        <Text c="dimmed">{t.personas.roleViewLater}</Text>
       )}
     </Stack>
   );
@@ -145,7 +156,12 @@ export const App = () => {
   return (
     <Container py="xl" size="md">
       {personaId === undefined ? (
-        <PersonaPicker onPick={(persona) => switchPersona(persona.id)} />
+        <Stack gap="lg">
+          <Group justify="flex-end">
+            <LocalePicker />
+          </Group>
+          <PersonaPicker onPick={(persona) => switchPersona(persona.id)} />
+        </Stack>
       ) : (
         <PersonaCockpit personaId={personaId} onSwitch={forgetPersona} />
       )}

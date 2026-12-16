@@ -19,7 +19,14 @@ export type PersonaRole =
 export type CallListQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type CallListQuery = { callList: Array<{ activationScore: number, commitmentEndsOn: string, daysLeftInCommitment: number, restaurant: { id: string, name: string, city: string, daysSinceLive: number, seatedBookingCount: number, isActivationProvisional: boolean }, reasons: Array<{ code: string, weight: number, explanation: string, action: string }>, similarRestaurants:
+export type CallListQuery = { callList: Array<{ activationScore: number, commitmentEndsOn: string, daysLeftInCommitment: number, restaurant: { id: string, name: string, city: string, daysSinceLive: number, seatedBookingCount: number, isActivationProvisional: boolean }, reasons: Array<
+      | { __typename: 'BookingPaceBelowTrajectoryReason', seatedBookingCount: number, expectedSeatedBookingCount: number, daysIntoWindow: number, activationSeatedBookingThreshold: number, activationWindowDays: number, code: string, weight: number, explanation: string, action: string }
+      | { __typename: 'NoMenuReason', code: string, weight: number, explanation: string, action: string }
+      | { __typename: 'NoPhotosReason', code: string, weight: number, explanation: string, action: string }
+      | { __typename: 'NoWeekendSlotsOpenReason', code: string, weight: number, explanation: string, action: string }
+      | { __typename: 'OtherReason', code: string, weight: number, explanation: string, action: string }
+      | { __typename: 'ProvisionalActivationLostReason', seatedBookingCount: number, lateNoShowCount: number, activationSeatedBookingThreshold: number, code: string, weight: number, explanation: string, action: string }
+    >, similarRestaurants:
       | { __typename: 'NotEnoughSimilarRestaurants', area: string, similarRestaurantCount: number }
       | { __typename: 'SimilarRestaurantMedians', area: string, similarRestaurantCount: number, medianPhotoCount: number, medianWeekendSlotCount: number, medianSeatedBookingCount: number }
      }> };
@@ -78,10 +85,23 @@ export const CallListDocument = new TypedDocumentString(`
       isActivationProvisional
     }
     reasons {
+      __typename
       code
       weight
       explanation
       action
+      ... on BookingPaceBelowTrajectoryReason {
+        seatedBookingCount
+        expectedSeatedBookingCount
+        daysIntoWindow
+        activationSeatedBookingThreshold
+        activationWindowDays
+      }
+      ... on ProvisionalActivationLostReason {
+        seatedBookingCount
+        lateNoShowCount
+        activationSeatedBookingThreshold
+      }
     }
     similarRestaurants {
       __typename

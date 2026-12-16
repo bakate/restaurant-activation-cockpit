@@ -11,6 +11,34 @@ enum ActivationState {
 }
 
 """
+Fewer seated bookings than the straight line to the threshold by the end of the window.
+"""
+type BookingPaceBelowTrajectoryReason implements Reason {
+  """dbt's English action: what to ask for on the call."""
+  action: String!
+  activationSeatedBookingThreshold: Int!
+  activationWindowDays: Int!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+
+  """Days since going live, up to the window."""
+  daysIntoWindow: Int!
+  daysLeftInWindow: Int!
+  expectedSeatedBookingCount: Float!
+
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
+  explanation: String!
+  seatedBookingCount: Int!
+  seatedBookingsNeeded: Int!
+
+  """The points it adds to the score."""
+  weight: Int!
+}
+
+"""
 An at-risk restaurant to call: live, not churned, still in its commitment.
 """
 type CallListEntry {
@@ -39,12 +67,80 @@ type DataFreshness {
   syncedAt: String!
 }
 
+type NoMenuReason implements Reason {
+  """dbt's English action: what to ask for on the call."""
+  action: String!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+  dishCount: Int!
+
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
+  explanation: String!
+
+  """The points it adds to the score."""
+  weight: Int!
+}
+
+type NoPhotosReason implements Reason {
+  """dbt's English action: what to ask for on the call."""
+  action: String!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
+  explanation: String!
+  photoCount: Int!
+
+  """The points it adds to the score."""
+  weight: Int!
+}
+
+type NoWeekendSlotsOpenReason implements Reason {
+  """dbt's English action: what to ask for on the call."""
+  action: String!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
+  explanation: String!
+  weekendSlotCount: Int!
+
+  """The points it adds to the score."""
+  weight: Int!
+}
+
 """
 Too few activated restaurants in the area to quote a median: their count only.
 """
 type NotEnoughSimilarRestaurants {
   area: String!
   similarRestaurantCount: Int!
+}
+
+"""A reason the API does not know yet: its code and dbt's text only."""
+type OtherReason implements Reason {
+  """dbt's English action: what to ask for on the call."""
+  action: String!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
+  explanation: String!
+
+  """The points it adds to the score."""
+  weight: Int!
 }
 
 """
@@ -62,6 +158,26 @@ enum PersonaRole {
   HEAD_OF_SALES
   ONBOARDING_TEAM
   TEAM_LEAD
+}
+
+"""Late no-shows took it back under the threshold."""
+type ProvisionalActivationLostReason implements Reason {
+  """dbt's English action: what to ask for on the call."""
+  action: String!
+  activationSeatedBookingThreshold: Int!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
+  explanation: String!
+  lateNoShowCount: Int!
+  seatedBookingCount: Int!
+
+  """The points it adds to the score."""
+  weight: Int!
 }
 
 type Query {
@@ -88,16 +204,18 @@ type Query {
 }
 
 """
-One fact behind an activation score, with its weight and the action that fixes it.
+One fact behind an activation score, with its weight. Each type carries the numbers the cockpit puts into words (ADR 0006).
 """
-type Reason {
-  """What to ask the restaurant for on the call."""
+interface Reason {
+  """dbt's English action: what to ask for on the call."""
   action: String!
 
   """The reason's code, such as no_photos."""
   code: String!
 
-  """The fact, with the numbers behind it."""
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
   explanation: String!
 
   """The points it adds to the score."""

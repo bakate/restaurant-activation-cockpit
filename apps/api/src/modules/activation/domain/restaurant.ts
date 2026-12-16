@@ -14,12 +14,41 @@ export type Restaurant = {
 };
 
 // One fact behind an activation score, with its weight and the action that fixes it (ADR 0004).
+// The numbers behind a reason, as dbt computed them: the cockpit puts them into words in the
+// visitor's language (ADR 0006). A reason the API does not know yet has none.
+export type ReasonFacts =
+  | {
+      readonly kind: "booking_pace_below_trajectory";
+      readonly seatedBookingCount: number;
+      readonly expectedSeatedBookingCount: number;
+      readonly daysIntoWindow: number;
+      readonly daysLeftInWindow: number;
+      readonly seatedBookingsNeeded: number;
+      readonly activationSeatedBookingThreshold: number;
+      readonly activationWindowDays: number;
+    }
+  | {
+      readonly kind: "provisional_activation_lost";
+      readonly seatedBookingCount: number;
+      readonly lateNoShowCount: number;
+      readonly activationSeatedBookingThreshold: number;
+    }
+  | {
+      readonly kind: "no_weekend_slots_open";
+      readonly weekendSlotCount: number;
+    }
+  | { readonly kind: "no_menu"; readonly dishCount: number }
+  | { readonly kind: "no_photos"; readonly photoCount: number }
+  | { readonly kind: "other" };
+
 export type Reason = {
   readonly restaurantId: string;
   readonly code: string;
   readonly weight: number;
+  // dbt's English text: the reference for the MCP server and the drafts.
   readonly explanation: string;
   readonly action: string;
+  readonly facts: ReasonFacts;
 };
 
 // The weightiest reason first: the one to raise first on the call.

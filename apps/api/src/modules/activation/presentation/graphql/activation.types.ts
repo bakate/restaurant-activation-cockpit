@@ -4,10 +4,12 @@ import {
   Float,
   ID,
   Int,
+  InterfaceType,
   ObjectType,
   registerEnumType,
 } from "@nestjs/graphql";
 
+import type { CallListEntry } from "#src/modules/activation/domain/call-list";
 import type { DataFreshness } from "#src/modules/activation/domain/data-freshness";
 import type {
   Reason,
@@ -26,25 +28,114 @@ registerEnumType(ActivationStateType, {
     "Activated at 10 seated bookings within 30 days of going live (ADR 0001).",
 });
 
-@ObjectType("Reason", {
+// A reason as GraphQL reads it: its facts beside its code, so each type exposes its own numbers.
+export type ReasonGraph = Omit<Reason, "facts"> & Reason["facts"];
+
+export const toReasonGraph = ({ facts, ...reason }: Reason): ReasonGraph => ({
+  ...reason,
+  ...facts,
+});
+
+@InterfaceType("Reason", {
   description:
-    "One fact behind an activation score, with its weight and the action that fixes it.",
+    "One fact behind an activation score, with its weight. Each type carries the numbers the cockpit puts into words (ADR 0006).",
+  resolveType: (reason: ReasonGraph) => reasonTypeByKind[reason.kind],
 })
-export class ReasonType {
+export abstract class ReasonInterface {
   @Field(() => String, { description: "The reason's code, such as no_photos." })
   code!: string;
 
   @Field(() => Int, { description: "The points it adds to the score." })
   weight!: number;
 
-  @Field(() => String, { description: "The fact, with the numbers behind it." })
+  @Field(() => String, {
+    description:
+      "dbt's English explanation: the reference text, shown for a reason the cockpit does not know.",
+  })
   explanation!: string;
 
   @Field(() => String, {
-    description: "What to ask the restaurant for on the call.",
+    description: "dbt's English action: what to ask for on the call.",
   })
   action!: string;
 }
+
+@ObjectType("BookingPaceBelowTrajectoryReason", {
+  implements: () => [ReasonInterface],
+  description:
+    "Fewer seated bookings than the straight line to the threshold by the end of the window.",
+})
+export class BookingPaceBelowTrajectoryReasonType extends ReasonInterface {
+  @Field(() => Int)
+  seatedBookingCount!: number;
+
+  @Field(() => Float)
+  expectedSeatedBookingCount!: number;
+
+  @Field(() => Int, { description: "Days since going live, up to the window." })
+  daysIntoWindow!: number;
+
+  @Field(() => Int)
+  daysLeftInWindow!: number;
+
+  @Field(() => Int)
+  seatedBookingsNeeded!: number;
+
+  @Field(() => Int)
+  activationSeatedBookingThreshold!: number;
+
+  @Field(() => Int)
+  activationWindowDays!: number;
+}
+
+@ObjectType("ProvisionalActivationLostReason", {
+  implements: () => [ReasonInterface],
+  description: "Late no-shows took it back under the threshold.",
+})
+export class ProvisionalActivationLostReasonType extends ReasonInterface {
+  @Field(() => Int)
+  seatedBookingCount!: number;
+
+  @Field(() => Int)
+  lateNoShowCount!: number;
+
+  @Field(() => Int)
+  activationSeatedBookingThreshold!: number;
+}
+
+@ObjectType("NoWeekendSlotsOpenReason", { implements: () => [ReasonInterface] })
+export class NoWeekendSlotsOpenReasonType extends ReasonInterface {
+  @Field(() => Int)
+  weekendSlotCount!: number;
+}
+
+@ObjectType("NoMenuReason", { implements: () => [ReasonInterface] })
+export class NoMenuReasonType extends ReasonInterface {
+  @Field(() => Int)
+  dishCount!: number;
+}
+
+@ObjectType("NoPhotosReason", { implements: () => [ReasonInterface] })
+export class NoPhotosReasonType extends ReasonInterface {
+  @Field(() => Int)
+  photoCount!: number;
+}
+
+@ObjectType("OtherReason", {
+  implements: () => [ReasonInterface],
+  description:
+    "A reason the API does not know yet: its code and dbt's text only.",
+})
+export class OtherReasonType extends ReasonInterface {}
+
+const reasonTypeByKind = {
+  booking_pace_below_trajectory: BookingPaceBelowTrajectoryReasonType,
+  provisional_activation_lost: ProvisionalActivationLostReasonType,
+  no_weekend_slots_open: NoWeekendSlotsOpenReasonType,
+  no_menu: NoMenuReasonType,
+  no_photos: NoPhotosReasonType,
+  other: OtherReasonType,
+} as const satisfies Record<ReasonGraph["kind"], typeof ReasonInterface>;
 
 @ObjectType("SimilarRestaurantMedians", {
   description:
@@ -147,10 +238,10 @@ export class CallListEntryType {
   @Field(() => Int)
   daysLeftInCommitment!: number;
 
-  @Field(() => [ReasonType], {
+  @Field(() => [ReasonInterface], {
     description: "The reasons of its activation score, the weightiest first.",
   })
-  reasons!: ReadonlyArray<Reason>;
+  reasons!: ReadonlyArray<ReasonGraph>;
 
   @Field(() => SimilarRestaurantsUnion)
   similarRestaurants!: SimilarRestaurants;
@@ -183,4 +274,11 @@ export const toDataFreshnessType = ({
   syncedAt: syncedAt.toString(),
   asOfDay,
   isStale,
+});
+
+export const toCallListEntryType = (
+  entry: CallListEntry,
+): CallListEntryType => ({
+  ...entry,
+  reasons: entry.reasons.map(toReasonGraph),
 });

@@ -4,7 +4,6 @@ import { Query, Resolver } from "@nestjs/graphql";
 import { GetCallListUseCase } from "#src/modules/activation/application/use-cases/get-call-list.use-case";
 import { GetDataFreshnessUseCase } from "#src/modules/activation/application/use-cases/get-data-freshness.use-case";
 import { GetPortfolioUseCase } from "#src/modules/activation/application/use-cases/get-portfolio.use-case";
-import type { CallListEntry } from "#src/modules/activation/domain/call-list";
 import type { Restaurant } from "#src/modules/activation/domain/restaurant";
 import type { Persona } from "#src/modules/personas/domain/persona";
 import {
@@ -15,6 +14,7 @@ import {
   CallListEntryType,
   DataFreshnessType,
   RestaurantType,
+  toCallListEntryType,
   toDataFreshnessType,
 } from "./activation.types";
 
@@ -34,8 +34,12 @@ export class CallListResolver {
       "The account manager's at-risk restaurants, by activation score then days left in the commitment. Not capped.",
   })
   @AllowedRoles("account_manager")
-  callList(@CurrentPersona() persona: Persona): Promise<Array<CallListEntry>> {
-    return this.getCallListUseCase.execute({ persona });
+  async callList(
+    @CurrentPersona() persona: Persona,
+  ): Promise<Array<CallListEntryType>> {
+    const entries = await this.getCallListUseCase.execute({ persona });
+
+    return entries.map(toCallListEntryType);
   }
 
   @Query(() => [RestaurantType], {
