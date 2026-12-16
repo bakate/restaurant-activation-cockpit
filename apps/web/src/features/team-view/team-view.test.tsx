@@ -325,14 +325,17 @@ describe("Cohorts", () => {
     expect(within(rate).getByText("en hausse")).toBeDefined();
   });
 
-  it("Given the current cohort, when the cohorts open, then its change from the previous cohort reads as provisional", async () => {
+  it("Given the current cohort, when the cohorts open, then its provisional rate shows no change from the previous cohort yet", async () => {
     answerRequestsWith(cohortsAnswer);
 
     renderView(<Cohorts persona={claire} />);
 
     const february = await rowOf("février 2027");
-    expect(within(february).getByText("-15 pts")).toBeDefined();
-    expect(within(february).getByText("en baisse, provisoire")).toBeDefined();
+    const rate = within(february).getByRole("group", {
+      name: "Taux d'activation à J37",
+    });
+    expect(within(rate).getByText("50 %")).toBeDefined();
+    expect(within(rate).queryByText(/pts$/)).toBeNull();
   });
 
   it("Given the first cohort, when the cohorts open, then its activation rate has no change to show", async () => {

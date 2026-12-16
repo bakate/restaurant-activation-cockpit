@@ -13,8 +13,6 @@ export type FigureChange = {
   // The change from the previous figure, in the unit of the figure: a rate's change is a rate.
   readonly value: number;
   readonly format: (change: number) => string;
-  // A change still able to move is not colored as an improvement or a decline.
-  readonly isProvisional: boolean;
 };
 
 // A figure of the cockpit, on Mantine's Stat: its value and its change are written by the
@@ -69,10 +67,7 @@ export const Figure = ({
         : {
             diff: change.value,
             diffFormatter: change.format,
-            diffLabels: change.isProvisional
-              ? t.figures.provisionalChange
-              : t.figures.change,
-            positiveDirection: change.isProvisional ? "none" : "up",
+            diffLabels: t.figures.change,
           })}
       style={{ fontVariantNumeric: "tabular-nums" }}
     />

@@ -43,18 +43,20 @@ type Cohort = NonNullable<
 >["cohorts"][number];
 
 // The north star's target is "up, month over month": each cohort against the one before it. A
-// change involving a provisional rate can still move.
+// provisional rate can still move a lot (a cohort just opened is far below day 37): a change is
+// shown only between two final rates.
 const activationRateChangeOf = (
   cohort: Cohort,
   previousCohort: Cohort | undefined,
   formatChange: FigureChange["format"],
 ): FigureChange | undefined =>
-  previousCohort === undefined
+  previousCohort === undefined ||
+  cohort.isProvisional ||
+  previousCohort.isProvisional
     ? undefined
     : {
         value: cohort.activationRate - previousCohort.activationRate,
         format: formatChange,
-        isProvisional: cohort.isProvisional || previousCohort.isProvisional,
       };
 
 export const useCohorts = (persona: Persona) =>
@@ -112,7 +114,7 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
       <Text size="sm" c="dimmed">
         {t.cohorts.intro}
       </Text>
-      <Table.ScrollContainer minWidth={760}>
+      <Table.ScrollContainer minWidth={900}>
         <Table verticalSpacing="sm" highlightOnHover>
           <Table.Thead>
             <Table.Tr>
@@ -127,7 +129,8 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
               <Table.Th>{t.cohorts.columns.validation}</Table.Th>
             </Table.Tr>
           </Table.Thead>
-          <Table.Tbody>
+          {/* A figure and its unit stay on one line: the table scrolls instead. */}
+          <Table.Tbody style={{ whiteSpace: "nowrap" }}>
             {/* The latest cohort first: the previous cohort of each is the next row. */}
             {cohorts.data.cohorts.map((cohort, index, allCohorts) => {
               const {

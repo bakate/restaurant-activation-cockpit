@@ -186,11 +186,6 @@ export const createEnglish = (format: Format): Messages => {
     },
     figures: {
       change: { increase: "up", decrease: "down", neutral: "unchanged" },
-      provisionalChange: {
-        increase: "up, provisional",
-        decrease: "down, provisional",
-        neutral: "unchanged, provisional",
-      },
     },
     teamView: {
       loading: "Loading the team",

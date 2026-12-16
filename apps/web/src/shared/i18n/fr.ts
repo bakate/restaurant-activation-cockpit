@@ -257,11 +257,6 @@ export const createFrench = (format: Format) => {
         decrease: "en baisse",
         neutral: "stable",
       },
-      provisionalChange: {
-        increase: "en hausse, provisoire",
-        decrease: "en baisse, provisoire",
-        neutral: "stable, provisoire",
-      },
     },
     teamView: {
       loading: "Chargement de l'équipe",
