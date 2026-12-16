@@ -22,6 +22,7 @@ import { vi } from "vitest";
 
 import { configureApp } from "#src/app.setup";
 import { validateAppConfig } from "#src/config/app.config";
+import { DRAFT_WRITER } from "#src/modules/activation/application/ports/draft-writer.port";
 import { AppModule } from "#src/modules/app.module";
 import { CLOCK } from "#src/shared/application/ports/clock";
 import { createTestClock } from "#src/shared/application/testing/test-clock";
@@ -32,6 +33,7 @@ import {
   HEALTH_CONTROLLER_PATH,
 } from "#src/shared/presentation/api-routes";
 import { PERSONA_HEADER } from "#src/shared/presentation/graphql/graphql-context";
+import { createRecordingDraftWriter } from "./recording-draft-writer";
 
 const healthRoute = `/${API_GLOBAL_PREFIX}/${HEALTH_CONTROLLER_PATH}`;
 const crmImportsRoute = `/${API_GLOBAL_PREFIX}/${crmImportsPath}`;
@@ -63,9 +65,13 @@ export const createSystemUnderTest = async ({
   const clock = createTestClock({
     now: Temporal.Instant.from("2027-03-02T06:00:00Z"),
   });
+  // Always the stub, even with a MISTRAL_API_KEY in the environment: CI never calls Mistral.
+  const draftWriter = createRecordingDraftWriter();
   const builder = Test.createTestingModule({ imports: [AppModule] })
     .overrideProvider(CLOCK)
-    .useValue(clock);
+    .useValue(clock)
+    .overrideProvider(DRAFT_WRITER)
+    .useValue(draftWriter.writer);
 
   if (environment === "production") {
     builder.overrideProvider(ConfigService).useValue(
@@ -170,6 +176,10 @@ export const createSystemUnderTest = async ({
         query.mockRestore();
       }
     },
+    // What the AI received to write each draft, and how it answers the next ones.
+    factsSentToDraftWriter: draftWriter.receivedFacts,
+    draftWriterAnswersWith: draftWriter.answerWith,
+    draftWriterFails: draftWriter.fail,
     requestUnknownRoute: () => http().get(`/${API_GLOBAL_PREFIX}/unknown`),
     close: () => app.close(),
   };

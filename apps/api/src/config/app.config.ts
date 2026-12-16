@@ -5,6 +5,7 @@ const defaultPort = 3000;
 const defaultDatabasePoolMax = 10;
 const defaultRateLimitTtlMs = 60_000;
 const defaultRateLimitLimit = 100;
+const defaultMistralModel = "mistral-small-latest";
 
 const emptyToUndefined = (value: unknown): unknown =>
   value === "" ? undefined : value;
@@ -16,6 +17,11 @@ const secretsSchema = z.object({
       .string({ error: "Required: a postgres:// connection string" })
       .trim()
       .regex(/^postgres(ql)?:\/\//, "Must be a postgres:// connection string"),
+  ),
+  // Optional: without it, drafts come from the deterministic writer and Mistral is never called.
+  MISTRAL_API_KEY: z.preprocess(
+    emptyToUndefined,
+    z.string().trim().min(1).optional(),
   ),
 });
 
@@ -42,6 +48,7 @@ const settingsSchema = z.object({
     .int()
     .positive()
     .default(defaultRateLimitLimit),
+  MISTRAL_MODEL: z.string().trim().min(1).default(defaultMistralModel),
 });
 
 const appConfigSchema = z.object({

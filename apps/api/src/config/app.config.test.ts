@@ -16,6 +16,7 @@ describe("API configuration: validated once at startup", () => {
       PORT: 3000,
       API_RATE_LIMIT_TTL_MS: 60_000,
       API_RATE_LIMIT_LIMIT: 100,
+      MISTRAL_MODEL: "mistral-small-latest",
     });
   });
 

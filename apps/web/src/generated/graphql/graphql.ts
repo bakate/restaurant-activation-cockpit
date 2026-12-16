@@ -71,6 +71,17 @@ export type QuarantineCountsQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type QuarantineCountsQuery = { quarantineCounts: Array<{ source: string, quarantineReason: string, quarantinedRecordCount: number }> };
 
+export type EmailDraftQueryVariables = Exact<{
+  restaurantId: string | number;
+}>;
+
+
+export type EmailDraftQuery = { emailDraft:
+    | { __typename: 'DraftUnavailable' }
+    | { __typename: 'EmailDraft', subject: string, body: string }
+    | { __typename: 'RestaurantNotInCallList' }
+   };
+
 export type RecordFollowUpMutationVariables = Exact<{
   input: RecordFollowUpInput;
 }>;
@@ -224,6 +235,17 @@ export const QuarantineCountsDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<QuarantineCountsQuery, QuarantineCountsQueryVariables>;
+export const EmailDraftDocument = new TypedDocumentString(`
+    query EmailDraft($restaurantId: ID!) {
+  emailDraft(restaurantId: $restaurantId) {
+    __typename
+    ... on EmailDraft {
+      subject
+      body
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<EmailDraftQuery, EmailDraftQueryVariables>;
 export const RecordFollowUpDocument = new TypedDocumentString(`
     mutation RecordFollowUp($input: RecordFollowUpInput!) {
   recordFollowUp(input: $input) {

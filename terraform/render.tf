@@ -29,7 +29,9 @@ resource "render_web_service" "api" {
     }
   }
 
-  env_vars = {
-    DATABASE_URL = { value = local.database_url }
-  }
+  # Without a Mistral key, the API drafts with its deterministic writer.
+  env_vars = merge(
+    { DATABASE_URL = { value = local.database_url } },
+    var.mistral_api_key == "" ? {} : { MISTRAL_API_KEY = { value = var.mistral_api_key } },
+  )
 }
