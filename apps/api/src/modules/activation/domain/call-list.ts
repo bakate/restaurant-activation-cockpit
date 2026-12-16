@@ -1,6 +1,8 @@
+import { byLatestFirst, type FollowUp, isFollowUpOverdue } from "./follow-up";
 import {
   byWeightDescending,
   type Reason,
+  type ReasonCatalogEntry,
   type Restaurant,
   type SimilarRestaurants,
 } from "./restaurant";
@@ -19,13 +21,24 @@ export type CallListEntry = CallListCandidate & {
   // The sum of the weights of its reasons (ADR 0004): no point without a reason shown.
   readonly activationScore: number;
   readonly similarRestaurants: SimilarRestaurants;
+  // Every follow-up of the restaurant, by any account manager, the latest first.
+  readonly followUps: ReadonlyArray<FollowUp>;
+  // No follow-up, reached or not, in the last 7 days.
+  readonly isFollowUpOverdue: boolean;
 };
 
-// The facts of the last sync about the candidates, each read once for all of them.
+export const noFollowUpYetCode = "no_follow_up_yet";
+
+// The facts of the last sync about the candidates, each read once for all of them, and the
+// follow-ups recorded since, up to now: dbt holds yesterday's facts, the API today's.
 export type CallListFacts = {
   readonly candidates: ReadonlyArray<CallListCandidate>;
   readonly reasons: ReadonlyArray<Reason>;
   readonly similarRestaurants: ReadonlyArray<SimilarRestaurants>;
+  readonly followUps: ReadonlyArray<FollowUp>;
+  // Missing only before the first sync, when there is no candidate either.
+  readonly noFollowUpYet: ReasonCatalogEntry | undefined;
+  readonly now: Temporal.Instant;
 };
 
 const groupBy = <TItem>(
@@ -57,15 +70,41 @@ const callOrder = (left: CallListEntry, right: CallListEntry): number =>
   left.daysLeftInCommitment - right.daysLeftInCommitment ||
   left.restaurant.id.localeCompare(right.restaurant.id);
 
+// The API's reason (ADR 0004): a restaurant nobody has followed up yet rises in the list. Its
+// weight and action are the reason catalog's, so the settings file still weighs it.
+const noFollowUpYetReason = (
+  restaurantId: string,
+  catalogEntry: ReasonCatalogEntry | undefined,
+): Reason => {
+  if (catalogEntry === undefined) {
+    throw new Error(`The reason catalog has no ${noFollowUpYetCode} reason.`);
+  }
+
+  return {
+    restaurantId,
+    code: catalogEntry.code,
+    weight: catalogEntry.weight,
+    explanation: "No follow-up recorded yet",
+    action: catalogEntry.action,
+    facts: { kind: noFollowUpYetCode },
+  };
+};
+
 // The call list: every candidate, never capped, with its reasons, its score and what works
-// nearby, in call order. The mart has a similar restaurants row for every live restaurant, synced
+// nearby, in call order. Follow-ups join the facts of the last sync when the list is read, so one
+// recorded a minute ago already clears its reason and reorders the list; they never take a
+// restaurant off it. The mart has a similar restaurants row for every live restaurant, synced
 // with the candidates in one transaction: a missing one is a bug, not a restaurant to skip.
 export const buildCallList = ({
   candidates,
   reasons,
   similarRestaurants,
+  followUps,
+  noFollowUpYet,
+  now,
 }: CallListFacts): Array<CallListEntry> => {
   const reasonsById = groupBy(reasons, (reason) => reason.restaurantId);
+  const followUpsById = groupBy(followUps, (followUp) => followUp.restaurantId);
   const similarById = new Map(
     similarRestaurants.map((similar) => [similar.restaurantId, similar]),
   );
@@ -77,15 +116,26 @@ export const buildCallList = ({
       if (similar === undefined) {
         throw new Error(`No similar restaurants for ${id}.`);
       }
-      const candidateReasons = (reasonsById.get(id) ?? []).toSorted(
-        byWeightDescending,
+      const candidateFollowUps = (followUpsById.get(id) ?? []).toSorted(
+        byLatestFirst,
       );
+      const candidateReasons = [
+        ...(reasonsById.get(id) ?? []),
+        ...(candidateFollowUps.length === 0
+          ? [noFollowUpYetReason(id, noFollowUpYet)]
+          : []),
+      ].toSorted(byWeightDescending);
 
       return {
         ...candidate,
         reasons: candidateReasons,
         activationScore: sumOfWeights(candidateReasons),
         similarRestaurants: similar,
+        followUps: candidateFollowUps,
+        isFollowUpOverdue: isFollowUpOverdue({
+          followUps: candidateFollowUps,
+          now,
+        }),
       };
     })
     .toSorted(callOrder);

@@ -4,6 +4,7 @@ import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 import type { Clock } from "#src/shared/application/ports/clock";
 import type { Database } from "#src/shared/infrastructure/database/database.module";
 import {
+  activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
   callListCandidatesTable,
   cohortActivationsTable,
@@ -29,6 +30,10 @@ type MartCopy = {
 const martCopies = [
   { mart: "restaurant_activation", table: restaurantActivationsTable },
   { mart: "call_list_candidates", table: callListCandidatesTable },
+  {
+    mart: "activation_score_reason_catalog",
+    table: activationScoreReasonCatalogTable,
+  },
   { mart: "activation_score_reasons", table: activationScoreReasonsTable },
   { mart: "similar_restaurants", table: similarRestaurantsTable },
   { mart: "cohort_activation", table: cohortActivationsTable },

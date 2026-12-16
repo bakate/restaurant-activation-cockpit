@@ -3,6 +3,7 @@ import {
   IconAlertCircle,
   IconCalendarOff,
   IconHourglassLow,
+  IconPhoneOff,
   IconPhotoOff,
   IconToolsKitchen2,
   IconTrendingDown,
@@ -33,6 +34,7 @@ const reasonPresentations = {
   NoWeekendSlotsOpenReason: { icon: IconCalendarOff, showsExplanation: false },
   NoMenuReason: { icon: IconToolsKitchen2, showsExplanation: false },
   NoPhotosReason: { icon: IconPhotoOff, showsExplanation: false },
+  NoFollowUpYetReason: { icon: IconPhoneOff, showsExplanation: false },
   OtherReason: { icon: IconAlertCircle, showsExplanation: true },
 } as const satisfies Record<
   ReasonTypename,
@@ -52,6 +54,8 @@ const reasonTextOf = (reason: CallListReason, t: Messages): ReasonText => {
       return t.reasons.noMenu;
     case "NoPhotosReason":
       return t.reasons.noPhotos;
+    case "NoFollowUpYetReason":
+      return t.reasons.noFollowUpYet;
     case "OtherReason":
       return { explanation: reason.explanation, action: reason.action };
   }

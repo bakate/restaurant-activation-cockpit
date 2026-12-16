@@ -13,6 +13,9 @@ export const createEnglish = (format: Format): Messages => {
     dayLeft: { one: "day left", other: "days left" },
   };
 
+  const typeLabels = { CALL: "Call", EMAIL: "Email" };
+  const outcomeLabels = { REACHED: "Reached", NOT_REACHED: "Not reached" };
+
   return {
     nouns,
     localeNames: { fr: "Français", en: "English" },
@@ -76,6 +79,11 @@ export const createEnglish = (format: Format): Messages => {
       daysLeft: (days) => format.count(days, nouns.dayLeft),
       score: (score) => `Score ${score}`,
       why: "Why: ",
+      filterLabel: "Restaurants shown",
+      filters: { overdue: "To follow up", all: "All" },
+      noOverdueTitle: "No follow-up overdue",
+      noOverdueBody:
+        "Every restaurant of your list was followed up in the last 7 days.",
       similarRestaurants: {
         caption: ({ count, area }) =>
           `Median of ${format.count(count, { one: "activated restaurant", other: "activated restaurants" })} in ${area}, first 30 days`,
@@ -111,6 +119,36 @@ export const createEnglish = (format: Format): Messages => {
         explanation: "No photos on the profile",
         action: "Ask for photos of the dining room and of a few dishes",
       },
+      noFollowUpYet: {
+        explanation: "No follow-up recorded yet",
+        action: "Call the restaurant: nobody has followed it up yet",
+      },
+    },
+    followUps: {
+      overdue: "Follow-up overdue",
+      overdueHint: "No follow-up, reached or not, in the last 7 days",
+      history: "Follow-ups",
+      none: "No follow-up recorded.",
+      summary: ({ type, outcome, accountManagerName, followedUpAt }) =>
+        `${typeLabels[type]}, ${outcomeLabels[outcome].toLowerCase()}, by ${accountManagerName}, ${format.instant(followedUpAt)}`,
+      record: "Record a follow-up",
+      formTitle: (restaurantName) => `Follow-up of ${restaurantName}`,
+      typeLabel: "Follow-up type",
+      types: typeLabels,
+      outcomeLabel: "Outcome",
+      outcomes: outcomeLabels,
+      noteLabel: "Note",
+      noteWarning: "No names, no personal data: only what was agreed.",
+      notePlaceholder: "Menu promised for Friday",
+      noteLength: (length, maxLength) =>
+        `${format.number(length)} / ${format.number(maxLength)} characters`,
+      submit: "Record",
+      cancel: "Cancel",
+      recorded: (restaurantName) => `Follow-up of ${restaurantName} recorded`,
+      recordedHint: (allFilter) =>
+        `The restaurant is no longer overdue: it stays under "${allFilter}".`,
+      recordError: "The follow-up was not recorded",
+      notInPortfolio: "This restaurant is not in your portfolio.",
     },
     portfolio: {
       loading: "Loading the portfolio",

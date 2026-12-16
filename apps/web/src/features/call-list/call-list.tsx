@@ -2,8 +2,10 @@ import { useQuery } from "@tanstack/react-query";
 import {
   Badge,
   Card,
+  Divider,
   Grid,
   Group,
+  SegmentedControl,
   Skeleton,
   Stack,
   Text,
@@ -14,6 +16,7 @@ import {
 } from "@workspace/ui/core";
 import {
   type Icon,
+  IconBellRinging,
   IconCalendarEvent,
   IconCalendarWeek,
   IconCircleCheck,
@@ -22,7 +25,7 @@ import {
   IconPhoto,
   IconUsers,
 } from "@workspace/ui/icons";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 
 import { graphql } from "../../generated/graphql";
 import type { CallListQuery } from "../../generated/graphql/graphql";
@@ -30,7 +33,15 @@ import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
 import { executeGraphQL } from "../../shared/graphql-client";
 import { useI18n } from "../../shared/i18n/i18n";
 import { ProvisionalBadge } from "../activation/activation-state-badge";
+import { PastFollowUps } from "../follow-ups/past-follow-ups";
+import { RecordFollowUp } from "../follow-ups/record-follow-up";
 import type { Persona } from "../personas/persona";
+import {
+  type CallListFilter,
+  callListFilters,
+  countByFilter,
+  filterCallList,
+} from "./call-list-filter";
 import { isCommitmentEndingSoon } from "./commitment";
 import { describeReason } from "./reasons";
 import {
@@ -70,6 +81,15 @@ const callListDocument = graphql(`
           lateNoShowCount
           activationSeatedBookingThreshold
         }
+      }
+      isFollowUpOverdue
+      followUps {
+        id
+        type
+        outcome
+        note
+        followedUpAt
+        accountManagerName
       }
       similarRestaurants {
         __typename
@@ -136,6 +156,17 @@ const CallListCardHeader = ({ entry }: { readonly entry: CallListEntry }) => {
         </Group>
       </Stack>
       <Group gap="xs" wrap="nowrap">
+        {entry.isFollowUpOverdue ? (
+          <Tooltip label={t.followUps.overdueHint} withArrow>
+            <Badge
+              size="lg"
+              color="warning"
+              leftSection={<IconBellRinging size={14} aria-hidden />}
+            >
+              {t.followUps.overdue}
+            </Badge>
+          </Tooltip>
+        ) : null}
         <Badge
           size="lg"
           color={
@@ -233,7 +264,15 @@ const SimilarRestaurantsComparison = ({
   );
 };
 
-const CallListCard = ({ entry }: { readonly entry: CallListEntry }) => (
+const CallListCard = ({
+  entry,
+  persona,
+  onFollowUpRecorded,
+}: {
+  readonly entry: CallListEntry;
+  readonly persona: Persona;
+  readonly onFollowUpRecorded: () => Promise<unknown>;
+}) => (
   <Card>
     <Stack gap="md">
       <CallListCardHeader entry={entry} />
@@ -247,6 +286,15 @@ const CallListCard = ({ entry }: { readonly entry: CallListEntry }) => (
           />
         </Grid.Col>
       </Grid>
+      <Divider />
+      <Group justify="space-between" align="flex-start" wrap="nowrap">
+        <PastFollowUps followUps={entry.followUps} />
+        <RecordFollowUp
+          persona={persona}
+          restaurant={entry.restaurant}
+          onRecorded={onFollowUpRecorded}
+        />
+      </Group>
     </Stack>
   </Card>
 );
@@ -275,9 +323,14 @@ const CallListSkeleton = ({ label }: { readonly label: string }) => (
   </Stack>
 );
 
-// The account manager's at-risk restaurants in call order, every one of them. The tab says how many.
+const isCallListFilter = (value: string): value is CallListFilter =>
+  (callListFilters as ReadonlyArray<string>).includes(value);
+
+// The account manager's at-risk restaurants in call order, every one of them. The tab says how
+// many. It opens on the overdue ones: "this week" means the calls still owed.
 export const CallList = ({ persona }: { readonly persona: Persona }) => {
   const { t } = useI18n();
+  const [filter, setFilter] = useState<CallListFilter>("overdue");
   const callList = useCallList(persona);
 
   if (callList.isPending) {
@@ -295,17 +348,52 @@ export const CallList = ({ persona }: { readonly persona: Persona }) => {
 
   const entries = callList.data.callList;
 
-  return entries.length === 0 ? (
-    <EmptyMessage
-      icon={IconCircleCheck}
-      title={t.callList.emptyTitle}
-      description={t.callList.emptyBody}
-    />
-  ) : (
+  if (entries.length === 0) {
+    return (
+      <EmptyMessage
+        icon={IconCircleCheck}
+        title={t.callList.emptyTitle}
+        description={t.callList.emptyBody}
+      />
+    );
+  }
+
+  const counts = countByFilter(entries);
+  const shownEntries = filterCallList(entries, filter);
+
+  return (
     <Stack gap="md">
-      {entries.map((entry) => (
-        <CallListCard key={entry.restaurant.id} entry={entry} />
-      ))}
+      <SegmentedControl
+        aria-label={t.callList.filterLabel}
+        value={filter}
+        onChange={(value) => {
+          if (isCallListFilter(value)) {
+            setFilter(value);
+          }
+        }}
+        data={callListFilters.map((option) => ({
+          value: option,
+          label: `${t.callList.filters[option]} ${counts[option]}`,
+        }))}
+        style={{ alignSelf: "flex-start" }}
+      />
+      {shownEntries.length === 0 ? (
+        <EmptyMessage
+          icon={IconCircleCheck}
+          title={t.callList.noOverdueTitle}
+          description={t.callList.noOverdueBody}
+        />
+      ) : (
+        shownEntries.map((entry) => (
+          <CallListCard
+            key={entry.restaurant.id}
+            entry={entry}
+            persona={persona}
+            // A follow-up clears its reason and badge and reorders the list: read it again.
+            onFollowUpRecorded={() => callList.refetch()}
+          />
+        ))
+      )}
     </Stack>
   );
 };

@@ -68,7 +68,8 @@ const factsParsers = {
     }),
   ),
 } as const satisfies Record<
-  Exclude<ReasonFacts["kind"], "other">,
+  // "no follow-up yet" is the API's: no mart row carries it.
+  Exclude<ReasonFacts["kind"], "other" | "no_follow_up_yet">,
   z.ZodType<ReasonFacts>
 >;
 

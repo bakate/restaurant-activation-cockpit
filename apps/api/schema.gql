@@ -49,6 +49,14 @@ type CallListEntry {
   commitmentEndsOn: String!
   daysLeftInCommitment: Int!
 
+  """
+  Every follow-up of the restaurant, by any account manager, the latest first.
+  """
+  followUps: [FollowUp!]!
+
+  """No follow-up, reached or not, in the last 7 days."""
+  isFollowUpOverdue: Boolean!
+
   """The reasons of its activation score, the weightiest first."""
   reasons: [Reason!]!
   restaurant: Restaurant!
@@ -65,6 +73,64 @@ type DataFreshness {
 
   """When the last successful sync committed (ISO 8601)."""
   syncedAt: String!
+}
+
+"""An account manager's contact with a restaurant."""
+type FollowUp {
+  accountManagerId: ID!
+
+  """Who followed up: a colleague's follow-up shows too."""
+  accountManagerName: String!
+
+  """When the cockpit recorded it (ISO 8601)."""
+  followedUpAt: String!
+  id: ID!
+
+  """Empty when none was written."""
+  note: String!
+  outcome: FollowUpOutcome!
+  restaurantId: ID!
+  type: FollowUpType!
+}
+
+"""
+Whether the account manager reached the restaurant. Either way, it is a follow-up.
+"""
+enum FollowUpOutcome {
+  NOT_REACHED
+  REACHED
+}
+
+"""How the account manager contacted the restaurant."""
+enum FollowUpType {
+  CALL
+  EMAIL
+}
+
+type Mutation {
+  """
+  Records a follow-up of a restaurant of the account manager's portfolio. The call list counts it at once.
+  """
+  recordFollowUp(input: RecordFollowUpInput!): RecordFollowUpResult!
+}
+
+"""
+No follow-up recorded for the restaurant: the API adds it when the call list is read (ADR 0004).
+"""
+type NoFollowUpYetReason implements Reason {
+  """dbt's English action: what to ask for on the call."""
+  action: String!
+
+  """The reason's code, such as no_photos."""
+  code: String!
+
+  """
+  dbt's English explanation: the reference text, shown for a reason the cockpit does not know.
+  """
+  explanation: String!
+
+  """The points it adds to the score."""
+  weight: Int!
 }
 
 type NoMenuReason implements Reason {
@@ -222,6 +288,17 @@ interface Reason {
   weight: Int!
 }
 
+input RecordFollowUpInput {
+  """A short note, 500 characters at most. Never names or personal data."""
+  note: String!
+  outcome: FollowUpOutcome!
+  restaurantId: ID!
+  type: FollowUpType!
+}
+
+"""The recorded follow-up, or why none was recorded."""
+union RecordFollowUpResult = FollowUp | RestaurantNotInPortfolio
+
 """A live restaurant of a portfolio, as of the last sync."""
 type Restaurant {
   activationState: ActivationState!
@@ -239,6 +316,13 @@ type Restaurant {
 
   """The day it went live, day 0 of its window."""
   wentLiveOn: String!
+}
+
+"""
+The restaurant is not a live restaurant of the account manager's portfolio: nothing was recorded.
+"""
+type RestaurantNotInPortfolio {
+  restaurantId: ID!
 }
 
 """

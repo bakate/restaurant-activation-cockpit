@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 
 import type {
   ActivationReadModel,
@@ -7,10 +7,12 @@ import type {
 import type { CallListCandidate } from "#src/modules/activation/domain/call-list";
 import type {
   Reason,
+  ReasonCatalogEntry,
   Restaurant,
   SimilarRestaurants,
 } from "#src/modules/activation/domain/restaurant";
 import {
+  activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
   callListCandidatesTable,
   restaurantActivationsTable,
@@ -95,6 +97,42 @@ export class DrizzleActivationReadModel implements ActivationReadModel {
       .select(restaurantColumns)
       .from(restaurantActivationsTable)
       .where(eq(restaurantActivationsTable.accountManagerId, accountManagerId));
+  }
+
+  async isInPortfolio({
+    restaurantId,
+    accountManagerId,
+  }: {
+    readonly restaurantId: string;
+    readonly accountManagerId: string;
+  }): Promise<boolean> {
+    const rows = await this.database
+      .select({ restaurantId: restaurantActivationsTable.restaurantId })
+      .from(restaurantActivationsTable)
+      .where(
+        and(
+          eq(restaurantActivationsTable.restaurantId, restaurantId),
+          eq(restaurantActivationsTable.accountManagerId, accountManagerId),
+        ),
+      )
+      .limit(1);
+
+    return rows.length > 0;
+  }
+
+  async reasonCatalogEntry(
+    code: string,
+  ): Promise<ReasonCatalogEntry | undefined> {
+    const [entry] = await this.database
+      .select({
+        code: activationScoreReasonCatalogTable.reason,
+        weight: activationScoreReasonCatalogTable.weight,
+        action: activationScoreReasonCatalogTable.action,
+      })
+      .from(activationScoreReasonCatalogTable)
+      .where(eq(activationScoreReasonCatalogTable.reason, code));
+
+    return entry;
   }
 
   async reasonsOf(

@@ -3,7 +3,9 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
+import { followUpsTable } from "#src/modules/activation/infrastructure/persistence/follow-ups.table";
 import {
+  activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
   callListCandidatesTable,
   cohortActivationsTable,
@@ -34,7 +36,7 @@ const createMarts = async (): Promise<void> => {
     DROP TABLE IF EXISTS analytics.restaurant_activation, analytics.cohort_activation,
       analytics.threshold_validation, analytics.quarantine_counts,
       analytics.call_list_candidates, analytics.activation_score_reasons,
-      analytics.similar_restaurants;
+      analytics.similar_restaurants, analytics.activation_score_reason_catalog;
     CREATE TABLE analytics.restaurant_activation (
       restaurant_id text, crm_account_id text, account_manager_id text, restaurant_name text,
       city text, postal_code text, signed_on date, went_live_on date, cohort_month date,
@@ -63,6 +65,9 @@ const createMarts = async (): Promise<void> => {
     CREATE TABLE analytics.activation_score_reasons (
       restaurant_id text, reason text, weight integer, explanation text, action text,
       facts jsonb, as_of_day date
+    );
+    CREATE TABLE analytics.activation_score_reason_catalog (
+      reason text, weight integer, action text, computed_by text
     );
     CREATE TABLE analytics.similar_restaurants (
       restaurant_id text, area text, similar_restaurant_count bigint,
@@ -169,8 +174,20 @@ const rebuildMarts = async (): Promise<void> => {
     TRUNCATE analytics.restaurant_activation, analytics.cohort_activation,
       analytics.threshold_validation, analytics.quarantine_counts,
       analytics.call_list_candidates, analytics.activation_score_reasons,
-      analytics.similar_restaurants
+      analytics.similar_restaurants, analytics.activation_score_reason_catalog
   `);
+};
+
+// The reason catalog mart, with the weights of the settings file.
+const insertMartReasonCatalog = async (
+  noFollowUpYetWeight: number,
+): Promise<void> => {
+  await pool.query(
+    `INSERT INTO analytics.activation_score_reason_catalog VALUES
+      ('booking_pace_below_trajectory', 40, 'Find the seated bookings still needed', 'dbt'),
+      ('no_follow_up_yet', $1::integer, 'Call the restaurant', 'api')`,
+    [noFollowUpYetWeight],
+  );
 };
 
 const readCockpit = async () => ({
@@ -187,6 +204,10 @@ const readCockpit = async () => ({
     .from(activationScoreReasonsTable)
     .orderBy(asc(activationScoreReasonsTable.reason)),
   similarRestaurants: await database.select().from(similarRestaurantsTable),
+  reasonCatalog: await database
+    .select()
+    .from(activationScoreReasonCatalogTable)
+    .orderBy(asc(activationScoreReasonCatalogTable.reason)),
   syncs: await database.select().from(syncsTable),
 });
 
@@ -200,7 +221,8 @@ beforeEach(async () => {
     TRUNCATE cockpit.restaurant_activations, cockpit.cohort_activations,
       cockpit.threshold_validations, cockpit.quarantine_counts, cockpit.syncs,
       cockpit.call_list_candidates, cockpit.activation_score_reasons,
-      cockpit.similar_restaurants
+      cockpit.similar_restaurants, cockpit.activation_score_reason_catalog,
+      cockpit.follow_ups
   `);
 });
 
@@ -396,6 +418,74 @@ describe("Reverse ETL into the cockpit schema", () => {
       },
     ]);
     expect(cockpit.similarRestaurants).toHaveLength(2);
+  });
+
+  it("Given a reason catalog mart, when the cockpit is synced, then it holds each reason's weight, and a weight changed in the settings file replaces it the next night", async () => {
+    await buildFirstNightMarts();
+    await insertMartReasonCatalog(10);
+    await syncCockpit({
+      database,
+      clock: createTestClock({ now: firstNight }),
+    });
+    expect((await readCockpit()).reasonCatalog).toEqual([
+      {
+        reason: "booking_pace_below_trajectory",
+        weight: 40,
+        action: "Find the seated bookings still needed",
+        computedBy: "dbt",
+      },
+      {
+        reason: "no_follow_up_yet",
+        weight: 10,
+        action: "Call the restaurant",
+        computedBy: "api",
+      },
+    ]);
+
+    await pool.query("TRUNCATE analytics.activation_score_reason_catalog");
+    await insertMartReasonCatalog(25);
+    const result = await syncCockpit({
+      database,
+      clock: createTestClock({ now: secondNight }),
+    });
+
+    expect(result).toMatchObject({ status: "synced", changedRowCount: 1 });
+    expect((await readCockpit()).reasonCatalog).toContainEqual(
+      expect.objectContaining({ reason: "no_follow_up_yet", weight: 25 }),
+    );
+  });
+
+  it("Given follow-ups recorded in the cockpit, when the next night's marts are synced, then they stay, even for a restaurant the marts no longer hold", async () => {
+    await buildFirstNightMarts();
+    await syncCockpit({
+      database,
+      clock: createTestClock({ now: firstNight }),
+    });
+    await database.insert(followUpsTable).values({
+      restaurantId: "BO-1",
+      accountManagerId: "AM-1",
+      type: "call",
+      outcome: "reached",
+      note: "",
+      followedUpAt: "2026-12-15T09:00:00Z",
+    });
+    await rebuildMarts();
+    // BO-1 left the marts, quarantined since.
+    await insertMartRestaurants([
+      { restaurantId: "BO-2", seatedBookingCount: 5, asOfDay: "2026-12-15" },
+    ]);
+    await insertMartCohort({ asOfDay: "2026-12-15", activatedCount: 0 });
+
+    await syncCockpit({
+      database,
+      clock: createTestClock({ now: secondNight }),
+    });
+
+    expect(
+      (await database.select().from(followUpsTable)).map(
+        ({ restaurantId }) => restaurantId,
+      ),
+    ).toEqual(["BO-1"]);
   });
 
   it("Given synced reasons, when a restaurant fixes one of them by the next night, then only that reason is deleted", async () => {

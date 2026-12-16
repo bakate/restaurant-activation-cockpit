@@ -14,7 +14,7 @@ export type Restaurant = {
 };
 
 // One fact behind an activation score, with its weight and the action that fixes it (ADR 0004).
-// The numbers behind a reason, as dbt computed them: the cockpit puts them into words in the
+// The numbers behind a reason, as dbt or the API computed them: the cockpit puts them into words in the
 // visitor's language (ADR 0006). A reason the API does not know yet has none.
 export type ReasonFacts =
   | {
@@ -39,6 +39,8 @@ export type ReasonFacts =
     }
   | { readonly kind: "no_menu"; readonly dishCount: number }
   | { readonly kind: "no_photos"; readonly photoCount: number }
+  // The API's own reason (ADR 0004): no follow-up recorded, so no number behind it.
+  | { readonly kind: "no_follow_up_yet" }
   | { readonly kind: "other" };
 
 export type Reason = {
@@ -49,6 +51,14 @@ export type Reason = {
   readonly explanation: string;
   readonly action: string;
   readonly facts: ReasonFacts;
+};
+
+// A reason of the reason catalog, as the settings file weighs it: the API reads those it computes
+// itself there, never in the settings file (ADR 0004).
+export type ReasonCatalogEntry = {
+  readonly code: string;
+  readonly weight: number;
+  readonly action: string;
 };
 
 // The weightiest reason first: the one to raise first on the call.

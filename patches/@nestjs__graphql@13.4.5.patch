@@ -1,0 +1,13 @@
+diff --git a/dist/utils/reflection.utilts.js b/dist/utils/reflection.utilts.js
+index 20b4422794d1a0d9ac51bb03c5d2c2edc674feb9ff5edd2d5af2d90a36b32c41..bea34a1f7d3a543dba792cd1ce502435e1d19f3578c560b6ca43131c9f9724df 100644
+--- a/dist/utils/reflection.utilts.js
++++ b/dist/utils/reflection.utilts.js
+@@ -39,7 +39,7 @@ function reflectTypeFromMetadata(reflectOptions) {
+ }
+ function extractTypeIfArray(metadataKey, reflectedType, index) {
+     if (metadataKey === 'design:paramtypes') {
+-        return reflectedType[index];
++        return reflectedType?.[index];
+     }
+     return reflectedType;
+ }

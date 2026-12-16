@@ -113,9 +113,14 @@ The activated restaurants of a restaurant's area whose activation is final. Only
 _French_: Restaurants comparables
 
 **Follow-up**:
-An account manager's contact with a restaurant (call or email), recorded in the cockpit.
+An account manager's contact with a restaurant (call or email), reached or not, recorded in the cockpit with a short note that holds no names or personal data. An unanswered call is still a follow-up.
 _French_: Relance
 _Avoid_: relance in code, touch, outreach
+
+**Overdue**:
+A restaurant of a call list with no follow-up, reached or not, in the last 7 days. The others are followed up within 7 days, the usage metric. A follow-up clears it; it never takes a restaurant off the call list.
+_French_: Relance en retard
+_Avoid_: late, neglected
 
 **Draft**:
 An email the AI writes from computed facts only. The account manager reviews, edits and sends it; the cockpit never sends.

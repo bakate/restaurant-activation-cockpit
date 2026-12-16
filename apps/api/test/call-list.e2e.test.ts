@@ -3,6 +3,7 @@ import { Pool } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
   callListCandidatesTable,
   restaurantActivationsTable,
@@ -80,7 +81,9 @@ type SeededRestaurant = {
 
 const seedRestaurants = async (
   restaurants: ReadonlyArray<SeededRestaurant>,
+  { noFollowUpYetWeight = 10 }: { readonly noFollowUpYetWeight?: number } = {},
 ): Promise<void> => {
+  await seedNoFollowUpYetWeight(noFollowUpYetWeight);
   for (const {
     id,
     name,
@@ -158,6 +161,16 @@ const pace = { code: "booking_pace_below_trajectory", weight: 40 };
 const noMenu = { code: "no_menu", weight: 15 };
 const noPhotos = { code: "no_photos", weight: 15 };
 const noWeekendSlots = { code: "no_weekend_slots_open", weight: 20 };
+
+// The reason catalog as the sync copies it: the weight of "no follow-up yet" comes from the
+// settings file through it.
+const seedNoFollowUpYetWeight = (weight: number) =>
+  database.insert(activationScoreReasonCatalogTable).values({
+    reason: "no_follow_up_yet",
+    weight,
+    action: "Call the restaurant: nobody has followed it up yet",
+    computedBy: "api",
+  });
 
 const seedLastSync = (syncedAt: string) =>
   database.insert(syncsTable).values({
@@ -260,7 +273,8 @@ beforeEach(async () => {
   system = await createSystemUnderTest();
   await pool.query(`
     TRUNCATE cockpit.restaurant_activations, cockpit.call_list_candidates,
-      cockpit.activation_score_reasons, cockpit.similar_restaurants, cockpit.syncs
+      cockpit.activation_score_reasons, cockpit.similar_restaurants, cockpit.syncs,
+      cockpit.activation_score_reason_catalog, cockpit.follow_ups
   `);
 });
 
@@ -381,10 +395,11 @@ describe("Call list of an account manager", () => {
     });
 
     expect(body.errors).toBeUndefined();
+    // Nobody has followed them up yet: each score holds the 10 points of that reason.
     expect(body.data.callList).toEqual([
-      { restaurant: { id: "BO-C2" }, activationScore: 75 },
-      { restaurant: { id: "BO-C3" }, activationScore: 55 },
-      { restaurant: { id: "BO-C1" }, activationScore: 55 },
+      { restaurant: { id: "BO-C2" }, activationScore: 85 },
+      { restaurant: { id: "BO-C3" }, activationScore: 65 },
+      { restaurant: { id: "BO-C1" }, activationScore: 65 },
     ]);
     expect(await callListIdsOf(hugo)).toEqual(["BO-H1"]);
   });
@@ -429,7 +444,7 @@ describe("Call list of an account manager", () => {
 
     expect(body.errors).toBeUndefined();
     expect(body.data.callList[0]).toEqual({
-      activationScore: 75,
+      activationScore: 85,
       daysLeftInCommitment: 40,
       restaurant: { id: "BO-C2", name: "La Table" },
       reasons: [
@@ -459,6 +474,13 @@ describe("Call list of an account manager", () => {
           explanation: "no_menu explained",
           action: "Ask for the menu, with prices",
           dishCount: 0,
+        },
+        {
+          __typename: "NoFollowUpYetReason",
+          code: "no_follow_up_yet",
+          weight: 10,
+          explanation: "No follow-up recorded yet",
+          action: "Call the restaurant: nobody has followed it up yet",
         },
       ],
       similarRestaurants: {
@@ -535,6 +557,7 @@ describe("Call list of an account manager", () => {
       { __typename: "NoWeekendSlotsOpenReason", weekendSlotCount: 0 },
       { __typename: "NoMenuReason", dishCount: 0 },
       { __typename: "NoPhotosReason", photoCount: 0 },
+      { __typename: "NoFollowUpYetReason" },
     ]);
   });
 
@@ -593,6 +616,13 @@ describe("Call list of an account manager", () => {
         explanation: "a_reason_from_a_later_mart explained",
         action: "Ask about it",
       },
+      {
+        __typename: "NoFollowUpYetReason",
+        code: "no_follow_up_yet",
+        weight: 10,
+        explanation: "No follow-up recorded yet",
+        action: "Call the restaurant: nobody has followed it up yet",
+      },
     ]);
   });
 
@@ -636,6 +666,245 @@ describe("Call list of an account manager", () => {
 
     expect(queriesForTwelve).toBe(queriesForOne);
   });
+});
+
+const recordFollowUpMutation = `
+  mutation RecordFollowUp($input: RecordFollowUpInput!) {
+    recordFollowUp(input: $input) {
+      __typename
+      ... on FollowUp {
+        restaurantId type outcome note followedUpAt accountManagerId accountManagerName
+      }
+      ... on RestaurantNotInPortfolio { restaurantId }
+    }
+  }
+`;
+
+const recordFollowUp = ({
+  persona,
+  restaurantId,
+  type = "CALL",
+  outcome = "REACHED",
+  note = "",
+}: {
+  readonly persona: string;
+  readonly restaurantId: string;
+  readonly type?: "CALL" | "EMAIL";
+  readonly outcome?: "REACHED" | "NOT_REACHED";
+  readonly note?: string;
+}) =>
+  system.queryGraphQL({
+    query: recordFollowUpMutation,
+    variables: { input: { restaurantId, type, outcome, note } },
+    persona,
+  });
+
+const followUpViewQuery = `
+  query {
+    callList {
+      restaurant { id }
+      activationScore
+      isFollowUpOverdue
+      reasons { code }
+      followUps { type outcome note followedUpAt accountManagerName }
+    }
+  }
+`;
+
+const callListEntryOf = async (persona: string, restaurantId: string) => {
+  const { body } = await system.queryGraphQL({
+    query: followUpViewQuery,
+    persona,
+  });
+  expect(body.errors).toBeUndefined();
+
+  return body.data.callList.find(
+    (entry: { restaurant: { id: string } }) =>
+      entry.restaurant.id === restaurantId,
+  );
+};
+
+describe("Follow-ups", () => {
+  it("Given a restaurant of their portfolio, when an account manager records a follow-up, then it is stored with its type, outcome, account manager, date and note", async () => {
+    await seedPortfolios();
+
+    const { body } = await recordFollowUp({
+      persona: camille,
+      restaurantId: "BO-C1",
+      type: "EMAIL",
+      outcome: "NOT_REACHED",
+      note: "  Sent the guide to opening weekend slots.  ",
+    });
+
+    expect(body.errors).toBeUndefined();
+    expect(body.data.recordFollowUp).toEqual({
+      __typename: "FollowUp",
+      restaurantId: "BO-C1",
+      type: "EMAIL",
+      outcome: "NOT_REACHED",
+      note: "Sent the guide to opening weekend slots.",
+      followedUpAt: "2027-03-02T06:00:00Z",
+      accountManagerId: camille,
+      accountManagerName: "Camille Laurent",
+    });
+    expect((await callListEntryOf(camille, "BO-C1")).followUps).toEqual([
+      {
+        type: "EMAIL",
+        outcome: "NOT_REACHED",
+        note: "Sent the guide to opening weekend slots.",
+        followedUpAt: "2027-03-02T06:00:00Z",
+        accountManagerName: "Camille Laurent",
+      },
+    ]);
+  });
+
+  it("Given restaurants nobody has followed up, when the call list is read, then each has the no follow-up yet reason and is overdue", async () => {
+    await seedPortfolios();
+
+    const entry = await callListEntryOf(camille, "BO-C3");
+
+    expect(entry.reasons.map(({ code }: { code: string }) => code)).toContain(
+      "no_follow_up_yet",
+    );
+    expect(entry.isFollowUpOverdue).toBe(true);
+  });
+
+  it("Given a follow-up just recorded, when the call list is read again, then its reason and its overdue badge are gone, and the list is reordered at once", async () => {
+    await seedPortfolios();
+    expect(await callListIdsOf(camille)).toEqual(["BO-C2", "BO-C3", "BO-C1"]);
+
+    await recordFollowUp({
+      persona: camille,
+      restaurantId: "BO-C3",
+      outcome: "NOT_REACHED",
+    });
+
+    const entry = await callListEntryOf(camille, "BO-C3");
+    expect(entry.activationScore).toBe(55);
+    expect(entry.reasons.map(({ code }: { code: string }) => code)).toEqual([
+      "booking_pace_below_trajectory",
+      "no_menu",
+    ]);
+    expect(entry.isFollowUpOverdue).toBe(false);
+    expect(await callListIdsOf(camille)).toEqual(["BO-C2", "BO-C1", "BO-C3"]);
+  });
+
+  it("Given a no follow-up yet weight changed in the settings file, when the call list is read after the sync, then the score carries the new weight", async () => {
+    await seedRestaurants(
+      [
+        {
+          id: "BO-C1",
+          name: "Le Comptoir",
+          accountManagerId: camille,
+          candidate: { daysLeftInCommitment: 30, reasons: [pace] },
+        },
+      ],
+      { noFollowUpYetWeight: 25 },
+    );
+
+    const entry = await callListEntryOf(camille, "BO-C1");
+
+    expect(entry.activationScore).toBe(65);
+  });
+
+  it("Given a follow-up more than 7 days old, when the call list is read, then the restaurant is overdue again, without the no follow-up yet reason", async () => {
+    await seedPortfolios();
+    await recordFollowUp({ persona: camille, restaurantId: "BO-C1" });
+
+    system.setClock("2027-03-09T06:00:01Z");
+    const entry = await callListEntryOf(camille, "BO-C1");
+
+    expect(entry.isFollowUpOverdue).toBe(true);
+    expect(entry.reasons.map(({ code }: { code: string }) => code)).toEqual([
+      "booking_pace_below_trajectory",
+      "no_photos",
+    ]);
+  });
+
+  it.each([
+    ["a restaurant of another portfolio", "BO-H1"],
+    ["a restaurant that does not exist", "BO-UNKNOWN"],
+  ])(
+    "Given %s, when an account manager records a follow-up of it, then the answer says it is not in their portfolio, and nothing is recorded",
+    async (_, restaurantId) => {
+      await seedPortfolios();
+
+      const { body } = await recordFollowUp({
+        persona: camille,
+        restaurantId,
+      });
+
+      expect(body.errors).toBeUndefined();
+      expect(body.data.recordFollowUp).toEqual({
+        __typename: "RestaurantNotInPortfolio",
+        restaurantId,
+      });
+      expect((await callListEntryOf(hugo, "BO-H1")).followUps).toEqual([]);
+    },
+  );
+
+  it("Given a restaurant a colleague followed up before it changed portfolio, when its new account manager reads the call list, then the colleague's follow-up shows, the latest first", async () => {
+    await seedPortfolios();
+    await recordFollowUp({
+      persona: hugo,
+      restaurantId: "BO-H1",
+      note: "Menu promised for Friday.",
+    });
+    system.setClock("2027-03-02T09:30:00Z");
+    // The next sync moves the restaurant to Camille's portfolio.
+    for (const table of ["restaurant_activations", "call_list_candidates"]) {
+      await pool.query(
+        `UPDATE cockpit.${table} SET account_manager_id = $1 WHERE restaurant_id = $2`,
+        [camille, "BO-H1"],
+      );
+    }
+    await recordFollowUp({
+      persona: camille,
+      restaurantId: "BO-H1",
+      outcome: "NOT_REACHED",
+    });
+
+    const entry = await callListEntryOf(camille, "BO-H1");
+
+    expect(
+      entry.followUps.map(
+        ({ accountManagerName, note }: Record<string, string>) => ({
+          accountManagerName,
+          note,
+        }),
+      ),
+    ).toEqual([
+      { accountManagerName: "Camille Laurent", note: "" },
+      { accountManagerName: "Hugo Martin", note: "Menu promised for Friday." },
+    ]);
+  });
+
+  it("Given a note longer than 500 characters, when a follow-up is recorded, then it is refused and nothing is recorded", async () => {
+    await seedPortfolios();
+
+    const { body } = await recordFollowUp({
+      persona: camille,
+      restaurantId: "BO-C1",
+      note: "x".repeat(501),
+    });
+
+    expect(body.errors[0].extensions.code).toBe("BAD_USER_INPUT");
+    expect((await callListEntryOf(camille, "BO-C1")).followUps).toEqual([]);
+  });
+
+  it.each([teamLead, onboardingTeam])(
+    "Given the persona %s, when it records a follow-up, then it is forbidden",
+    async (persona) => {
+      await seedPortfolios();
+
+      const { body } = await recordFollowUp({
+        persona,
+        restaurantId: "BO-C1",
+      });
+
+      expect(body.errors[0].extensions.code).toBe("FORBIDDEN");
+    },
+  );
 });
 
 describe("Date of the data", () => {
