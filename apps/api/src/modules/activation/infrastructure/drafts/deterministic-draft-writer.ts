@@ -25,10 +25,11 @@ const sentencesByKind: {
     readonly proposal: string;
   };
 } = {
+  // The days of the activation window, not the days since going live: past day 30 they differ.
+  // Its proposal names no concrete fix, which the other reasons propose: none comes twice.
   booking_pace_below_trajectory: (facts) => ({
-    observation: `Votre restaurant compte ${plural(facts.seatedBookingCount, "réservation honorée", "réservations honorées")} après ${plural(facts.daysIntoWindow, "jour", "jours")} en ligne.`,
-    proposal:
-      "ouvrir quelques créneaux supplémentaires, notamment le week-end, et compléter votre page",
+    observation: `Votre restaurant compte ${plural(facts.seatedBookingCount, "réservation honorée", "réservations honorées")} sur ses ${facts.daysIntoWindow > 1 ? `${facts.daysIntoWindow} premiers jours` : "premier jour"} en ligne.`,
+    proposal: "faire le point ensemble sur ce qui freine les réservations",
   }),
   provisional_activation_lost: (facts) => ({
     observation: `${plural(facts.lateNoShowCount, "client ne s'est pas présenté", "clients ne se sont pas présentés")} ces derniers jours.`,
