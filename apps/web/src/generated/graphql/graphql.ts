@@ -66,6 +66,11 @@ export type DataFreshnessQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type DataFreshnessQuery = { dataFreshness: { syncedAt: string, asOfDay: string | null, isStale: boolean } | null };
 
+export type QuarantineCountsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type QuarantineCountsQuery = { quarantineCounts: Array<{ source: string, quarantineReason: string, quarantinedRecordCount: number }> };
+
 export type RecordFollowUpMutationVariables = Exact<{
   input: RecordFollowUpInput;
 }>;
@@ -210,6 +215,15 @@ export const DataFreshnessDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<DataFreshnessQuery, DataFreshnessQueryVariables>;
+export const QuarantineCountsDocument = new TypedDocumentString(`
+    query QuarantineCounts {
+  quarantineCounts {
+    source
+    quarantineReason
+    quarantinedRecordCount
+  }
+}
+    `) as unknown as TypedDocumentString<QuarantineCountsQuery, QuarantineCountsQueryVariables>;
 export const RecordFollowUpDocument = new TypedDocumentString(`
     mutation RecordFollowUp($input: RecordFollowUpInput!) {
   recordFollowUp(input: $input) {

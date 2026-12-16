@@ -19,18 +19,21 @@ import { GetCohortsUseCase } from "./application/use-cases/get-cohorts.use-case"
 import { GetDataFreshnessUseCase } from "./application/use-cases/get-data-freshness.use-case";
 import { GetOverdueRestaurantsUseCase } from "./application/use-cases/get-overdue-restaurants.use-case";
 import { GetPortfolioUseCase } from "./application/use-cases/get-portfolio.use-case";
+import { GetQuarantineCountsUseCase } from "./application/use-cases/get-quarantine-counts.use-case";
 import { GetTeamFollowUpsUseCase } from "./application/use-cases/get-team-follow-ups.use-case";
 import { RecordFollowUpUseCase } from "./application/use-cases/record-follow-up.use-case";
 import { DrizzleActivationReadModel } from "./infrastructure/persistence/drizzle-activation-read-model";
 import { DrizzleFollowUpRepository } from "./infrastructure/persistence/drizzle-follow-up.repository";
 import { BlockedRestaurantsResolver } from "./presentation/graphql/blocked-restaurants.resolver";
 import { CallListResolver } from "./presentation/graphql/call-list.resolver";
+import { DataQualityResolver } from "./presentation/graphql/data-quality.resolver";
 import { FollowUpResolver } from "./presentation/graphql/follow-up.resolver";
 import { TeamViewResolver } from "./presentation/graphql/team-view.resolver";
 
 // The activation read model dbt builds and the reverse ETL syncs, served to the cockpit, and the
 // follow-ups the cockpit records, which join it when the call list is read (ADR 0004), and the
-// team view built from both. The onboarding team reads the blocked restaurants beside them.
+// team view built from both, and the data quality panel: what quarantine leaves out of it. The
+// onboarding team reads the blocked restaurants beside them.
 @Module({
   providers: [
     {
@@ -109,8 +112,15 @@ import { TeamViewResolver } from "./presentation/graphql/team-view.resolver";
       useFactory: (activationReadModel: ActivationReadModel) =>
         new GetBlockedRestaurantsUseCase({ activationReadModel }),
     },
+    {
+      provide: GetQuarantineCountsUseCase,
+      inject: [ACTIVATION_READ_MODEL],
+      useFactory: (activationReadModel: ActivationReadModel) =>
+        new GetQuarantineCountsUseCase({ activationReadModel }),
+    },
     BlockedRestaurantsResolver,
     CallListResolver,
+    DataQualityResolver,
     FollowUpResolver,
     TeamViewResolver,
   ],

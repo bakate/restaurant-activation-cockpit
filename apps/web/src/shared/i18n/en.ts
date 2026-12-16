@@ -72,6 +72,7 @@ export const createEnglish = (format: Format): Messages => {
       portfolio: "Portfolio",
       team: "Team",
       cohorts: "Cohorts",
+      dataQuality: "Data quality",
     },
     activation: {
       states: { ACTIVATED: "Activated", NOT_ACTIVATED: "Not activated" },
@@ -280,6 +281,39 @@ export const createEnglish = (format: Format): Messages => {
         caption:
           "Activation rate at day 37 of each cohort, month over month; dashed, a provisional rate. The table below gives every figure.",
         series: { final: "Final rate", provisional: "Provisional rate" },
+      },
+    },
+    dataQuality: {
+      loading: "Loading the data quality",
+      loadError: "The data quality could not be loaded",
+      intro:
+        "The records no back-office restaurant identifies for certain are in quarantine: they count in no metric, neither the call lists nor the cohorts. Each night, those that finally match a restaurant leave it.",
+      total: "Records in quarantine",
+      noDataTitle: "No data yet",
+      noDataBody: "The nightly batch has not synced the cockpit yet.",
+      columns: {
+        source: "Source",
+        reason: "Reason",
+        records: "Records",
+      },
+      sources: { crm: "CRM" },
+      reasons: {
+        missing_back_office_id: {
+          label: "Missing back-office ID",
+          hint: "The CRM signature gives no back-office ID.",
+        },
+        unknown_back_office_id: {
+          label: "Unknown back-office ID",
+          hint: "The CRM signature names an ID the back-office never sends, usually a typo.",
+        },
+        re_signature: {
+          label: "Re-signature",
+          hint: "A churned restaurant comes back under a new CRM account: it does not inherit the earlier account's history.",
+        },
+        crm_duplicate: {
+          label: "CRM duplicate",
+          hint: "A second CRM account for a restaurant still under contract: the same deal entered twice.",
+        },
       },
     },
   };
