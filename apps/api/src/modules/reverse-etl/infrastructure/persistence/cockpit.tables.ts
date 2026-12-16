@@ -103,6 +103,27 @@ export const activationScoreReasonsTable = cockpitSchema.table(
   (table) => [primaryKey({ columns: [table.restaurantId, table.reason] })],
 );
 
+// One row per reason of the activation score, from the activation_score_reason_catalog mart: its
+// weight from the settings file, its action, and who computes it (ADR 0004). The API reads the
+// reasons it computes itself here, such as "no follow-up yet", and never the settings file.
+export const reasonComputers = ["dbt", "api"] as const;
+
+export const activationScoreReasonCatalogTable = cockpitSchema.table(
+  "activation_score_reason_catalog",
+  {
+    reason: text("reason").primaryKey(),
+    weight: integer("weight").notNull(),
+    action: text("action").notNull(),
+    computedBy: text("computed_by", { enum: reasonComputers }).notNull(),
+  },
+  (table) => [
+    check(
+      "activation_score_reason_catalog_computed_by_check",
+      sql`${table.computedBy} in ('dbt', 'api')`,
+    ),
+  ],
+);
+
 // One row per live restaurant, from the similar_restaurants mart: the medians of the activated
 // restaurants of its area, missing under the minimum count. No restaurant is ever named.
 export const similarRestaurantsTable = cockpitSchema.table(

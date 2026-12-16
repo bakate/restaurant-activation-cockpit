@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -55,9 +61,44 @@ const leComptoir = {
     area: "Lyon 1er",
     similarRestaurantCount: 3,
   },
+  isFollowUpOverdue: true,
+  followUps: [],
+};
+
+// Followed up by a colleague two days ago: no longer overdue.
+const laTable = {
+  ...leComptoir,
+  activationScore: 40,
+  restaurant: { ...leComptoir.restaurant, id: "BO-2", name: "La Table" },
+  reasons: [leComptoir.reasons[0]],
+  isFollowUpOverdue: false,
+  followUps: [
+    {
+      id: "F-1",
+      type: "CALL",
+      outcome: "REACHED",
+      note: "Menu promis pour vendredi",
+      followedUpAt: "2027-02-28T09:30:00Z",
+      accountManagerName: "Hugo Martin",
+    },
+  ],
 };
 
 const callListAnswer = graphQLAnswer({ data: { callList: [leComptoir] } });
+
+const twoRestaurantsAnswer = graphQLAnswer({
+  data: { callList: [leComptoir, laTable] },
+});
+
+const recordedAnswer = (typename: string) =>
+  graphQLAnswer({ data: { recordFollowUp: { __typename: typename } } });
+
+const requestBodyOf = (call: number) => {
+  const fetch = vi.mocked(globalThis.fetch);
+  const init = fetch.mock.calls[call]?.[1];
+
+  return JSON.parse(String(init?.body));
+};
 
 const emptyAnswer = (status: number) => () => new Response("", { status });
 
@@ -162,5 +203,177 @@ describe("Call list", () => {
         exact: false,
       }),
     ).toBeDefined();
+  });
+});
+
+describe("Follow-ups on the call list", () => {
+  it("Given restaurants overdue and followed up this week, when the call list opens, then it shows the overdue ones with their badge, and the others one click away", async () => {
+    answerRequestsWith(twoRestaurantsAnswer);
+
+    renderView(<CallList persona={yanis} />);
+
+    expect(await screen.findByText("Le Comptoir")).toBeDefined();
+    expect(screen.getByText("Relance en retard")).toBeDefined();
+    expect(screen.queryByText("La Table")).toBeNull();
+
+    fireEvent.click(screen.getByText("Tous 2"));
+
+    expect(await screen.findByText("La Table")).toBeDefined();
+  });
+
+  it("Given a restaurant a colleague followed up, when the visitor shows it, then its past follow-up names the colleague and keeps the note", async () => {
+    answerRequestsWith(twoRestaurantsAnswer);
+    renderView(<CallList persona={yanis} />);
+
+    fireEvent.click(await screen.findByText("Tous 2"));
+
+    expect(
+      await screen.findByText("Appel, joint, par Hugo Martin", {
+        exact: false,
+      }),
+    ).toBeDefined();
+    expect(screen.getByText("Menu promis pour vendredi")).toBeDefined();
+  });
+
+  it("Given a restaurant nobody followed up, when the call list opens, then its reason says to call it", async () => {
+    answerRequestsWith(
+      graphQLAnswer({
+        data: {
+          callList: [
+            {
+              ...leComptoir,
+              reasons: [
+                {
+                  __typename: "NoFollowUpYetReason",
+                  code: "no_follow_up_yet",
+                  weight: 10,
+                  explanation: "dbt's English",
+                  action: "dbt's English",
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
+
+    renderView(<CallList persona={yanis} />);
+
+    expect(
+      await screen.findByText(
+        "Appeler le restaurant : personne ne l'a encore relancé",
+        { exact: false },
+      ),
+    ).toBeDefined();
+  });
+
+  it("Given the follow-up form, when it opens, then the note warns not to enter names or personal data", async () => {
+    answerRequestsWith(callListAnswer);
+    renderView(<CallList persona={yanis} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enregistrer une relance" }),
+    );
+
+    expect(
+      await screen.findByText(
+        "Ni nom ni donnée personnelle : seulement ce qui a été convenu.",
+      ),
+    ).toBeDefined();
+  });
+
+  it("Given the follow-up form, when the account manager writes a note, then the form counts its characters against the limit", async () => {
+    answerRequestsWith(callListAnswer);
+    renderView(<CallList persona={yanis} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enregistrer une relance" }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    expect(form.getByText("0 / 500 caractères")).toBeDefined();
+
+    fireEvent.change(form.getByLabelText("Note", { exact: false }), {
+      target: { value: "Menu promis pour vendredi" },
+    });
+
+    expect(form.getByText("25 / 500 caractères")).toBeDefined();
+  });
+
+  it("Given a restaurant to call, when the account manager records an email not answered, then the follow-up is sent and the call list is read again", async () => {
+    answerRequestsWith(
+      callListAnswer,
+      recordedAnswer("FollowUp"),
+      graphQLAnswer({
+        data: { callList: [{ ...leComptoir, isFollowUpOverdue: false }] },
+      }),
+    );
+    renderView(<CallList persona={yanis} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enregistrer une relance" }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    fireEvent.click(form.getByText("E-mail"));
+    fireEvent.click(form.getByText("Non joint"));
+    fireEvent.change(form.getByLabelText("Note", { exact: false }), {
+      target: { value: "Guide des créneaux envoyé" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }));
+
+    expect(await screen.findByText("Aucune relance en retard")).toBeDefined();
+    expect(requestBodyOf(1).variables).toEqual({
+      input: {
+        restaurantId: "BO-1",
+        type: "EMAIL",
+        outcome: "NOT_REACHED",
+        note: "Guide des créneaux envoyé",
+      },
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("Given an overdue restaurant, when the account manager records a follow-up, then the cockpit confirms it and says where the restaurant went", async () => {
+    answerRequestsWith(
+      callListAnswer,
+      recordedAnswer("FollowUp"),
+      graphQLAnswer({
+        data: { callList: [{ ...leComptoir, isFollowUpOverdue: false }] },
+      }),
+    );
+    renderView(<CallList persona={yanis} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enregistrer une relance" }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }));
+
+    expect(
+      await screen.findByText("Relance de Le Comptoir enregistrée"),
+    ).toBeDefined();
+    expect(
+      screen.getByText(
+        "Le restaurant n'est plus à relancer : il reste dans « Tous ».",
+      ),
+    ).toBeDefined();
+  });
+
+  it("Given a restaurant no longer in the portfolio, when a follow-up is recorded, then the form says so and stays open", async () => {
+    answerRequestsWith(
+      callListAnswer,
+      recordedAnswer("RestaurantNotInPortfolio"),
+    );
+    renderView(<CallList persona={yanis} />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Enregistrer une relance" }),
+    );
+    const form = within(await screen.findByRole("dialog"));
+    fireEvent.click(form.getByRole("button", { name: "Enregistrer" }));
+
+    expect(
+      await form.findByText("Ce restaurant n'est pas dans votre portefeuille."),
+    ).toBeDefined();
+    expect(screen.getByRole("dialog")).toBeDefined();
   });
 });

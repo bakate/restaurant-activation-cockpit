@@ -16,9 +16,10 @@ const componentFiles = (directory: string): Array<string> =>
       : [];
   });
 
-// Words between two tags, and words in the props a visitor reads or hears.
+// Words between two tags, and words in the props a visitor reads or hears. The ">" of an arrow
+// ("=> Promise<unknown>") closes no tag.
 const visibleCopyPatterns = [
-  />\s*([^<>{}();=]*\p{L}{2,}[^<>{}();=]*?)\s*</gu,
+  /(?<!=)>\s*([^<>{}();=]*\p{L}{2,}[^<>{}();=]*?)\s*</gu,
   /\b(?:title|label|placeholder|aria-label|alt)="([^"]*\p{L}[^"]*)"/gu,
 ];
 
@@ -44,5 +45,11 @@ describe("Copy", () => {
         '<Text c="dimmed">Switch persona</Text><Input placeholder="Search" />',
       ),
     ).toEqual(["Switch persona", "Search"]);
+  });
+
+  it("Given a prop typed as a function returning a generic, when scanned, then it is not copy", () => {
+    expect(
+      hardCodedCopyOf("readonly onRecorded: () => Promise<unknown>;"),
+    ).toEqual([]);
   });
 });

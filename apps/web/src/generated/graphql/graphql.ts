@@ -9,6 +9,16 @@ export type ActivationState =
   | 'ACTIVATED'
   | 'NOT_ACTIVATED';
 
+/** Whether the account manager reached the restaurant. Either way, it is a follow-up. */
+export type FollowUpOutcome =
+  | 'NOT_REACHED'
+  | 'REACHED';
+
+/** How the account manager contacted the restaurant. */
+export type FollowUpType =
+  | 'CALL'
+  | 'EMAIL';
+
 /** What a persona may read and write. */
 export type PersonaRole =
   | 'ACCOUNT_MANAGER'
@@ -16,17 +26,26 @@ export type PersonaRole =
   | 'ONBOARDING_TEAM'
   | 'TEAM_LEAD';
 
+export type RecordFollowUpInput = {
+  /** A short note, 500 characters at most. Never names or personal data. */
+  note: string;
+  outcome: FollowUpOutcome;
+  restaurantId: string | number;
+  type: FollowUpType;
+};
+
 export type CallListQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type CallListQuery = { callList: Array<{ activationScore: number, commitmentEndsOn: string, daysLeftInCommitment: number, restaurant: { id: string, name: string, city: string, daysSinceLive: number, seatedBookingCount: number, isActivationProvisional: boolean }, reasons: Array<
+export type CallListQuery = { callList: Array<{ activationScore: number, commitmentEndsOn: string, daysLeftInCommitment: number, isFollowUpOverdue: boolean, restaurant: { id: string, name: string, city: string, daysSinceLive: number, seatedBookingCount: number, isActivationProvisional: boolean }, reasons: Array<
       | { __typename: 'BookingPaceBelowTrajectoryReason', seatedBookingCount: number, expectedSeatedBookingCount: number, daysIntoWindow: number, activationSeatedBookingThreshold: number, activationWindowDays: number, code: string, weight: number, explanation: string, action: string }
+      | { __typename: 'NoFollowUpYetReason', code: string, weight: number, explanation: string, action: string }
       | { __typename: 'NoMenuReason', code: string, weight: number, explanation: string, action: string }
       | { __typename: 'NoPhotosReason', code: string, weight: number, explanation: string, action: string }
       | { __typename: 'NoWeekendSlotsOpenReason', code: string, weight: number, explanation: string, action: string }
       | { __typename: 'OtherReason', code: string, weight: number, explanation: string, action: string }
       | { __typename: 'ProvisionalActivationLostReason', seatedBookingCount: number, lateNoShowCount: number, activationSeatedBookingThreshold: number, code: string, weight: number, explanation: string, action: string }
-    >, similarRestaurants:
+    >, followUps: Array<{ id: string, type: FollowUpType, outcome: FollowUpOutcome, note: string, followedUpAt: string, accountManagerName: string }>, similarRestaurants:
       | { __typename: 'NotEnoughSimilarRestaurants', area: string, similarRestaurantCount: number }
       | { __typename: 'SimilarRestaurantMedians', area: string, similarRestaurantCount: number, medianPhotoCount: number, medianWeekendSlotCount: number, medianSeatedBookingCount: number }
      }> };
@@ -35,6 +54,16 @@ export type DataFreshnessQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type DataFreshnessQuery = { dataFreshness: { syncedAt: string, asOfDay: string | null, isStale: boolean } | null };
+
+export type RecordFollowUpMutationVariables = Exact<{
+  input: RecordFollowUpInput;
+}>;
+
+
+export type RecordFollowUpMutation = { recordFollowUp:
+    | { __typename: 'FollowUp' }
+    | { __typename: 'RestaurantNotInPortfolio' }
+   };
 
 export type CurrentPersonaQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -103,6 +132,15 @@ export const CallListDocument = new TypedDocumentString(`
         activationSeatedBookingThreshold
       }
     }
+    isFollowUpOverdue
+    followUps {
+      id
+      type
+      outcome
+      note
+      followedUpAt
+      accountManagerName
+    }
     similarRestaurants {
       __typename
       ... on SimilarRestaurantMedians {
@@ -129,6 +167,13 @@ export const DataFreshnessDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<DataFreshnessQuery, DataFreshnessQueryVariables>;
+export const RecordFollowUpDocument = new TypedDocumentString(`
+    mutation RecordFollowUp($input: RecordFollowUpInput!) {
+  recordFollowUp(input: $input) {
+    __typename
+  }
+}
+    `) as unknown as TypedDocumentString<RecordFollowUpMutation, RecordFollowUpMutationVariables>;
 export const CurrentPersonaDocument = new TypedDocumentString(`
     query CurrentPersona {
   currentPersona {

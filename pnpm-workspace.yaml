@@ -31,9 +31,13 @@ catalogs:
   mantine9:
     "@mantine/core": 9.4.1
     "@mantine/hooks": 9.4.1
+    "@mantine/notifications": 9.4.1
     "@tabler/icons-react": 3.59.0
   react19:
     react: 19.2.7
     react-dom: 19.2.7
     "@types/react": ^19.2.0
     "@types/react-dom": ^19.2.0
+
+patchedDependencies:
+  "@nestjs/graphql@13.4.5": patches/@nestjs__graphql@13.4.5.patch

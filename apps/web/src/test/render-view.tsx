@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import { MantineProvider } from "@workspace/ui/core";
+import { Notifications, notifications } from "@workspace/ui/notifications";
 import { theme } from "@workspace/ui/theme";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
@@ -8,19 +9,22 @@ import { vi } from "vitest";
 import { I18nProvider } from "../shared/i18n/i18n";
 
 // A view as the visitor gets it: the cockpit's providers, French by default, no retry behind
-// their back.
-export const renderView = (view: ReactNode) =>
-  render(
+// their back, and no toast left by the previous test (Mantine keeps them in a global store).
+export const renderView = (view: ReactNode) => {
+  notifications.clean();
+  return render(
     <QueryClientProvider
       client={
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
       <MantineProvider theme={theme}>
+        <Notifications />
         <I18nProvider>{view}</I18nProvider>
       </MantineProvider>
     </QueryClientProvider>,
   );
+};
 
 // The network edge: each call to the API gets the next answer.
 export const answerRequestsWith = (

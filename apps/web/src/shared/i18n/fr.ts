@@ -1,5 +1,7 @@
 import type {
   ActivationState,
+  FollowUpOutcome,
+  FollowUpType,
   PersonaRole,
 } from "../../generated/graphql/graphql";
 import type { Format, Noun } from "../format";
@@ -29,6 +31,15 @@ export const createFrench = (format: Format) => {
     },
     dayLeft: { one: "jour restant", other: "jours restants" },
   } satisfies Record<string, Noun>;
+
+  const typeLabels = {
+    CALL: "Appel",
+    EMAIL: "E-mail",
+  } satisfies Record<FollowUpType, string>;
+  const outcomeLabels = {
+    REACHED: "Joint",
+    NOT_REACHED: "Non joint",
+  } satisfies Record<FollowUpOutcome, string>;
 
   return {
     nouns,
@@ -111,6 +122,11 @@ export const createFrench = (format: Format) => {
       daysLeft: (days: number) => format.count(days, nouns.dayLeft),
       score: (score: number) => `Score ${score}`,
       why: "Pourquoi : ",
+      filterLabel: "Restaurants affichés",
+      filters: { overdue: "À relancer", all: "Tous" },
+      noOverdueTitle: "Aucune relance en retard",
+      noOverdueBody:
+        "Chaque restaurant de votre liste a été relancé ces 7 derniers jours.",
       similarRestaurants: {
         caption: ({
           count,
@@ -156,6 +172,48 @@ export const createFrench = (format: Format) => {
         explanation: "Aucune photo sur le profil",
         action: "Demander des photos de la salle et de quelques plats",
       } satisfies ReasonText,
+      noFollowUpYet: {
+        explanation: "Aucune relance enregistrée",
+        action: "Appeler le restaurant : personne ne l'a encore relancé",
+      } satisfies ReasonText,
+    },
+    followUps: {
+      overdue: "Relance en retard",
+      overdueHint: "Aucune relance, aboutie ou non, depuis 7 jours",
+      history: "Relances",
+      none: "Aucune relance enregistrée.",
+      summary: ({
+        type,
+        outcome,
+        accountManagerName,
+        followedUpAt,
+      }: {
+        readonly type: FollowUpType;
+        readonly outcome: FollowUpOutcome;
+        readonly accountManagerName: string;
+        readonly followedUpAt: string;
+      }) =>
+        `${typeLabels[type]}, ${outcomeLabels[outcome].toLowerCase()}, par ${accountManagerName}, le ${format.instant(followedUpAt)}`,
+      record: "Enregistrer une relance",
+      formTitle: (restaurantName: string) => `Relance de ${restaurantName}`,
+      typeLabel: "Type de relance",
+      types: typeLabels,
+      outcomeLabel: "Résultat",
+      outcomes: outcomeLabels,
+      noteLabel: "Note",
+      noteWarning:
+        "Ni nom ni donnée personnelle : seulement ce qui a été convenu.",
+      notePlaceholder: "Menu promis pour vendredi",
+      noteLength: (length: number, maxLength: number) =>
+        `${format.number(length)} / ${format.number(maxLength)} caractères`,
+      submit: "Enregistrer",
+      cancel: "Annuler",
+      recorded: (restaurantName: string) =>
+        `Relance de ${restaurantName} enregistrée`,
+      recordedHint: (allFilter: string) =>
+        `Le restaurant n'est plus à relancer : il reste dans « ${allFilter} ».`,
+      recordError: "La relance n'a pas été enregistrée",
+      notInPortfolio: "Ce restaurant n'est pas dans votre portefeuille.",
     },
     portfolio: {
       loading: "Chargement du portefeuille",

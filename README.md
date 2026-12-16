@@ -18,7 +18,7 @@ The data is synthetic and deterministic: "Tablée" is a fictional restaurant boo
 
 Milestone S1 in progress: the API, deployed on Render with a Neon database, ingests the CRM import, back-office events and bookings idempotently into the `raw` schema. A late no-show lands as a new record; one reported more than 7 days after the booked date is rejected. In production, `raw` holds 12 months of backfilled history, from 2025-12-15 to 2026-12-14, and the nightly batch adds each new day. After each nightly batch, dbt rebuilds the `analytics` schema: the activation state of each live restaurant, the activation rate of each monthly cohort, the threshold validation, and the CRM signatures quarantined because they match no back-office restaurant. Then the sync copies these marts into the `cockpit` schema the API reads.
 
-Milestone S3 has started: an account manager picks their persona on the demo login and sees their call list, ordered by activation score then days left in the commitment, each restaurant with its reasons, the action that fixes each one and the comparison with similar restaurants, and the date of the data, with a banner past 36 hours. The cockpit (`apps/web`, React) reads the GraphQL API (ADR 0002). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
+Milestone S3 has started: an account manager picks their persona on the demo login and sees their call list, ordered by activation score then days left in the commitment, each restaurant with its reasons, the action that fixes each one and the comparison with similar restaurants, and the date of the data, with a banner past 36 hours. They record a follow-up (call or email, reached or not, a short note) and see each restaurant's past follow-ups, colleagues' included; the list opens on the restaurants with no follow-up in the last 7 days, each with an overdue badge. The cockpit (`apps/web`, React) reads the GraphQL API (ADR 0002). Architecture, demo link and "what I deliberately didn't build" come with the next milestones.
 
 ## Run the API locally
 
@@ -70,7 +70,7 @@ Identity is resolved first, in `int_signature_matches` (ADR 0003): a CRM signatu
 - `restaurant_activation`: each live restaurant, activated or not activated (ADR 0001), provisional until day 37, and whether it has churned.
 - `cohort_activation`: the activation rate of each monthly cohort going live, the north star. A churned restaurant stays in its cohort; the current cohort is provisional.
 - `threshold_validation`: the 6-month churn of activated and not-activated restaurants per cohort, the check ADR 0001 asks for.
-- `activation_score_reason_catalog`: every reason of the activation score once, with its weight, its action and who computes it (ADR 0004). The API reads the "no follow-up yet" reason from it.
+- `activation_score_reason_catalog`: every reason of the activation score once, with its weight, its action and who computes it (ADR 0004). The API reads the "no follow-up yet" reason from its copy in the cockpit schema.
 - `activation_score_reasons` and `activation_scores`: the reasons of each live restaurant's activation score, each with its weight, its numbers and its action, and whether the restaurant is at risk. The "no follow-up yet" reason is added by the API.
 - `call_list_candidates`: the live restaurants at risk, not churned and still in their commitment. A not-activated restaurant stays one past day 30, until its commitment ends.
 - `similar_restaurants`: for each live restaurant, the medians of the activated restaurants of its area, or none under 5 of them.
@@ -88,7 +88,7 @@ The nightly batch runs `dbt build` against production after sending the day; a f
 
 ## Sync the cockpit schema
 
-The in-house reverse ETL copies seven marts from `analytics` into the `cockpit` schema, which the API reads and never `analytics`. Both schemas live in the same database, so the sync is SQL that runs inside PostgreSQL: it upserts every row of each mart, rewriting only the rows that differ, and deletes the rows a mart no longer holds, in one transaction. A reader sees the previous sync until it commits; a failed statement, such as a mart row that breaks a constraint of the cockpit tables, rolls the whole sync back. Running it again on the same marts changes nothing.
+The in-house reverse ETL copies eight marts from `analytics` into the `cockpit` schema, which the API reads and never `analytics`. Both schemas live in the same database, so the sync is SQL that runs inside PostgreSQL: it upserts every row of each mart, rewriting only the rows that differ, and deletes the rows a mart no longer holds, in one transaction. A reader sees the previous sync until it commits; a failed statement, such as a mart row that breaks a constraint of the cockpit tables, rolls the whole sync back. Running it again on the same marts changes nothing. The follow-ups the cockpit records live in the same schema, in `cockpit.follow_ups`, which no sync copies or deletes.
 
 Each sync that changes the data records its time and the day the marts describe in `cockpit.syncs`; the last row is the date the cockpit will show.
 
@@ -110,12 +110,21 @@ pnpm --filter web dev                # http://localhost:5173: pick a persona
 pnpm --filter web codegen            # after changing a query or the schema
 ```
 
-There is no sign-in: a visitor picks a persona, and the cockpit sends its id in the `x-demo-persona` header (ADR 0005). The API enforces the persona's role on every query: only an account manager reads a call list, and only their own. Introspection is off in production, and a query deeper than 6 levels or costing more than 100 fields is rejected before it runs.
+There is no sign-in: a visitor picks a persona, and the cockpit sends its id in the `x-demo-persona` header (ADR 0005). The API enforces the persona's role on every query and mutation: only an account manager reads a call list, and only their own; only they record a follow-up, and only on a restaurant of their portfolio. Introspection is off in production, and a query deeper than 6 levels or costing more than 100 fields is rejected before it runs.
 
 ```bash
 curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-demo-persona: account-manager-01' \
-  -d '{"query":"{ dataFreshness { asOfDay isStale } callList { activationScore restaurant { name reasons { explanation action } } } }"}'
+  -d '{"query":"{ dataFreshness { asOfDay isStale } callList { activationScore isFollowUpOverdue restaurant { id name } reasons { explanation action } } }"}'
 ```
+
+The call list adds what depends on follow-ups when it is read (ADR 0004): the "no follow-up yet" reason, with the weight the reason catalog gives it from the settings file, and the overdue badge, for a restaurant with no follow-up, reached or not, in the last 7 days. A follow-up changes the list at once:
+
+```bash
+curl -s localhost:3000/api/graphql -H 'content-type: application/json' -H 'x-demo-persona: account-manager-01' \
+  -d '{"query":"mutation($input: RecordFollowUpInput!) { recordFollowUp(input: $input) { __typename ... on FollowUp { followedUpAt } } }","variables":{"input":{"restaurantId":"<restaurant id>","type":"CALL","outcome":"NOT_REACHED","note":""}}}'
+```
+
+A restaurant outside the account manager's portfolio answers `RestaurantNotInPortfolio`, and nothing is recorded.
 
 ## Deploy
 

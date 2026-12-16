@@ -1,4 +1,5 @@
 import { MantineProvider } from "@workspace/ui/core";
+import { Notifications } from "@workspace/ui/notifications";
 import "@workspace/ui/styles.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cssVariablesResolver, theme } from "@workspace/ui/theme";
@@ -30,6 +31,7 @@ if (rootElement === null) {
           cssVariablesResolver={cssVariablesResolver}
           defaultColorScheme="auto"
         >
+          <Notifications position="bottom-right" />
           <I18nProvider>
             {/* The last net: a crash outside a view replaces the cockpit, not the page with white. */}
             <ErrorBoundary fallback={() => <AppCrash />}>

@@ -14,6 +14,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY packages/ingestion-contract/package.json packages/ingestion-contract/package.json
 COPY packages/simulation/package.json packages/simulation/package.json
 COPY tooling tooling
+COPY patches patches
 
 RUN pnpm install \
   --frozen-lockfile \
@@ -28,6 +29,7 @@ COPY apps/api/package.json apps/api/package.json
 COPY packages/ingestion-contract/package.json packages/ingestion-contract/package.json
 COPY packages/simulation/package.json packages/simulation/package.json
 COPY tooling tooling
+COPY patches patches
 
 RUN pnpm install \
   --frozen-lockfile \

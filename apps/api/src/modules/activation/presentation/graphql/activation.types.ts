@@ -16,6 +16,10 @@ import type {
   Restaurant,
   SimilarRestaurants,
 } from "#src/modules/activation/domain/restaurant";
+import {
+  RecordedFollowUpType,
+  toRecordedFollowUpType,
+} from "./follow-up.types";
 
 export enum ActivationStateType {
   ACTIVATED = "activated",
@@ -121,6 +125,13 @@ export class NoPhotosReasonType extends ReasonInterface {
   photoCount!: number;
 }
 
+@ObjectType("NoFollowUpYetReason", {
+  implements: () => [ReasonInterface],
+  description:
+    "No follow-up recorded for the restaurant: the API adds it when the call list is read (ADR 0004).",
+})
+export class NoFollowUpYetReasonType extends ReasonInterface {}
+
 @ObjectType("OtherReason", {
   implements: () => [ReasonInterface],
   description:
@@ -134,6 +145,7 @@ const reasonTypeByKind = {
   no_weekend_slots_open: NoWeekendSlotsOpenReasonType,
   no_menu: NoMenuReasonType,
   no_photos: NoPhotosReasonType,
+  no_follow_up_yet: NoFollowUpYetReasonType,
   other: OtherReasonType,
 } as const satisfies Record<ReasonGraph["kind"], typeof ReasonInterface>;
 
@@ -245,6 +257,17 @@ export class CallListEntryType {
 
   @Field(() => SimilarRestaurantsUnion)
   similarRestaurants!: SimilarRestaurants;
+
+  @Field(() => [RecordedFollowUpType], {
+    description:
+      "Every follow-up of the restaurant, by any account manager, the latest first.",
+  })
+  followUps!: ReadonlyArray<RecordedFollowUpType>;
+
+  @Field(() => Boolean, {
+    description: "No follow-up, reached or not, in the last 7 days.",
+  })
+  isFollowUpOverdue!: boolean;
 }
 
 @ObjectType("DataFreshness", {
@@ -281,4 +304,5 @@ export const toCallListEntryType = (
 ): CallListEntryType => ({
   ...entry,
   reasons: entry.reasons.map(toReasonGraph),
+  followUps: entry.followUps.map(toRecordedFollowUpType),
 });
