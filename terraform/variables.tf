@@ -29,7 +29,7 @@ variable "render_region" {
 }
 
 variable "mistral_api_key" {
-  description = "Mistral API key the drafts are written with (free Experiment plan). Empty: the API drafts with its deterministic writer."
+  description = "Mistral API key the drafts are written with (pay-as-you-go: left empty in production). Empty: the API drafts with its deterministic writer."
   type        = string
   default     = ""
   sensitive   = true
