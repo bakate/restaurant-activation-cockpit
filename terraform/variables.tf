@@ -36,19 +36,19 @@ variable "mistral_api_key" {
 }
 
 variable "grafana_stack_slug" {
-  description = "Grafana Cloud stack slug, unique across Grafana Cloud: its URL is https://<slug>.grafana.net."
+  description = "Grafana Cloud stack slug, the one Grafana created at sign-up: its URL is https://<slug>.grafana.net."
   type        = string
-  default     = "restaurantactivation"
+  default     = "sunnyfrog905"
 }
 
 variable "grafana_region" {
-  description = "Grafana Cloud region, close to the Render and Neon regions."
+  description = "Grafana Cloud region of the stack (AWS Paris). Changing it replaces the stack."
   type        = string
-  default     = "prod-eu-west-2"
+  default     = "aws-eu-west-3-0"
 }
 
 variable "alert_email" {
-  description = "Where the nightly batch alerts are sent. Set it in the environment (TF_VAR_alert_email), never in the repository."
+  description = "Where the nightly batch alerts are sent: the address of a member of the Grafana Cloud organization, which refuses any other. Set it in the environment (TF_VAR_alert_email), never in the repository."
   type        = string
   sensitive   = true
 }

@@ -179,7 +179,21 @@ terraform apply       # then: curl "$(terraform output -raw api_health_url)"
 terraform destroy     # removes everything
 ```
 
-The Grafana Cloud token needs the `stacks`, `accesspolicies` and `stack-service-accounts` scopes. The dashboards and alerts are created through the stack's own API, with a service account token Terraform creates: if the first plan cannot configure that provider before the stack exists, apply `-target=grafana_cloud_stack_service_account_token.terraform` once, then everything. The nightly batch sends its telemetry from the `production` environment on GitHub, which also holds the `OTEL_EXPORTER_OTLP_ENDPOINT` variable (`terraform output -raw otlp_endpoint`) and the `OTEL_EXPORTER_OTLP_HEADERS` secret (`terraform output -raw otlp_headers`); the API receives both through a Render environment group.
+Grafana Cloud creates a stack at sign-up, and the free plan limits their number: Terraform adopts that one (`grafana_stack_slug` and `grafana_region` name it) rather than creating another. The Grafana Cloud token is an access policy of the organization (all stacks) with the `stacks`, `accesspolicies` and `stack-service-accounts` scopes. The dashboards and alerts are created through the stack's own API, with a service account token Terraform creates, so the first apply adopts the stack and creates that token first:
+
+```bash
+cat > import.tf <<'TF'   # once, never committed
+import {
+  to = grafana_cloud_stack.this
+  id = var.grafana_stack_slug
+}
+TF
+terraform apply -target=grafana_cloud_stack_service_account_token.terraform   # the stack must be updated in place, never replaced
+rm import.tf
+terraform apply
+```
+
+Grafana sends the alerts only to a member of its organization: `TF_VAR_alert_email` is the address of the Grafana account. The nightly batch sends its telemetry from the `production` environment on GitHub, which also holds the `OTEL_EXPORTER_OTLP_ENDPOINT` variable (`terraform output -raw otlp_endpoint`) and the `OTEL_EXPORTER_OTLP_HEADERS` secret (`terraform output -raw otlp_headers`); the API receives both through a Render environment group.
 
 Netlify builds the cockpit from `netlify.toml` and proxies `/api/*` to the Render service, so the browser calls the API on the same origin. The Netlify site is linked to the repository once, in Netlify's UI, on the free plan.
 
