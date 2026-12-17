@@ -62,3 +62,18 @@ resource "render_env_group_link" "drafts" {
   env_group_id = render_env_group.drafts[0].id
   service_ids  = [render_web_service.api.id]
 }
+
+# Traces and metrics to Grafana Cloud, through a group for the same reason as the Mistral key.
+resource "render_env_group" "telemetry" {
+  name = "${var.project_name}-telemetry"
+
+  env_vars = {
+    OTEL_EXPORTER_OTLP_ENDPOINT = { value = local.otlp_endpoint }
+    OTEL_EXPORTER_OTLP_HEADERS  = { value = local.otlp_headers }
+  }
+}
+
+resource "render_env_group_link" "telemetry" {
+  env_group_id = render_env_group.telemetry.id
+  service_ids  = [render_web_service.api.id]
+}

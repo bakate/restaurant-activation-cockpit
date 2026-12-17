@@ -7,6 +7,7 @@ import depthLimit from "graphql-depth-limit";
 // next to the one Nest requires, which then rejects the schema as "from another realm".
 import { getComplexity, simpleEstimator } from "graphql-query-complexity/cjs";
 
+import { notingRequestOperations } from "#src/shared/infrastructure/telemetry/graphql-operation-names";
 import { createRequestContext } from "./graphql-context";
 
 export const GRAPHQL_PATH = "/graphql";
@@ -82,7 +83,7 @@ export const createGraphQLOptions = ({
   playground: false,
   includeStacktraceInErrorResponses: false,
   validationRules: [depthLimit(maximumQueryDepth)],
-  plugins: [complexityLimit],
+  plugins: [notingRequestOperations, complexityLimit],
   formatError,
   context: createRequestContext,
 });
