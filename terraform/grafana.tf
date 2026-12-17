@@ -44,8 +44,9 @@ resource "grafana_cloud_stack_service_account_token" "terraform" {
 
 locals {
   # The OTLP gateway authenticates with the stack's instance ID and a token of the access policy.
-  # The standard OTLP variables carry both: the SDK reads them, no code names Grafana.
-  otlp_endpoint = grafana_cloud_stack.this.otlp_url
+  # The standard OTLP variables carry both: the SDK reads them, no code names Grafana. The stack's
+  # otlp_url is the gateway's host only: OTLP lives under /otlp, and /v1/traces answers 404.
+  otlp_endpoint = "${grafana_cloud_stack.this.otlp_url}/otlp"
   otlp_headers = format(
     "Authorization=Basic%%20%s",
     base64encode("${grafana_cloud_stack.this.id}:${grafana_cloud_access_policy_token.telemetry.token}"),
