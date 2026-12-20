@@ -5,6 +5,7 @@ import {
   Container,
   Group,
   Loader,
+  Skeleton,
   Stack,
   Tabs,
   Text,
@@ -32,6 +33,7 @@ import { PersonaPicker } from "./features/personas/persona-picker";
 import { Portfolio, usePortfolio } from "./features/portfolio/portfolio";
 import { TeamFollowUps } from "./features/team-view/team-follow-ups";
 import type { PersonaRole } from "./generated/graphql/graphql";
+import { WaitingForApi } from "./shared/feedback/api-wake-up";
 import { ErrorBoundary } from "./shared/feedback/error-boundary";
 import { LoadFailure, ViewCrash } from "./shared/feedback/feedback";
 import { useI18n } from "./shared/i18n/i18n";
@@ -139,6 +141,19 @@ const viewsByRole = {
   (props: { readonly persona: Persona }) => ReactNode
 >;
 
+// The shape of the cockpit's header and first view, while the persona loads.
+const CockpitSkeleton = () => (
+  <Stack gap="md">
+    <Stack gap={6}>
+      <Skeleton height={28} width="35%" />
+      <Skeleton height={12} width="20%" />
+    </Stack>
+    <Skeleton height={36} />
+    <Skeleton height={160} />
+    <Skeleton height={160} />
+  </Stack>
+);
+
 // The cockpit of the picked persona, with the name and role the API gives it, never a remembered
 // one. An id the API does not know sends the visitor back to the picker.
 const PersonaCockpit = ({
@@ -159,7 +174,7 @@ const PersonaCockpit = ({
   }, [isUnknown, onSwitch]);
 
   if (currentPersona.isPending) {
-    return <Loader />;
+    return <WaitingForApi placeholder={<CockpitSkeleton />} />;
   }
   if (currentPersona.isError) {
     return (

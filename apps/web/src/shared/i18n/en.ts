@@ -27,6 +27,12 @@ export const createEnglish = (format: Format): Messages => {
     nouns,
     localeNames: { fr: "Français", en: "English" },
     localePicker: { label: "Language" },
+    apiWakeUp: {
+      loading: "Loading",
+      title: "The demo server is waking up",
+      body: "The API runs on Render's free plan: it sleeps after fifteen minutes without a visit and starts again in about a minute. The page will show up by itself, no need to reload.",
+      elapsed: (seconds: number) => `Waking up for ${seconds} s`,
+    },
     failures: {
       retry: "Try again",
       reload: "Reload the page",

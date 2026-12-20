@@ -34,6 +34,14 @@ export class GraphQLRequestError extends Error {
   }
 }
 
+// A sleeping API is retried until it has had time to wake up; any other failure once.
+const wakeUpRetries = 10;
+
+export const shouldRetryRequest = (failureCount: number, error: unknown) =>
+  error instanceof GraphQLRequestError && error.kind === "unreachable"
+    ? failureCount < wakeUpRetries
+    : failureCount < 1;
+
 // The envelope only: the data inside matches the generated types, which come from the SDL the API
 // serves.
 const responseEnvelope = z.object({

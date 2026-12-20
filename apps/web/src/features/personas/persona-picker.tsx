@@ -3,13 +3,14 @@ import {
   Button,
   Card,
   Group,
-  Loader,
+  Skeleton,
   Stack,
   Text,
   Title,
 } from "@workspace/ui/core";
 
 import { graphql } from "../../generated/graphql";
+import { WaitingForApi } from "../../shared/feedback/api-wake-up";
 import { LoadFailure } from "../../shared/feedback/feedback";
 import { executeGraphQL } from "../../shared/graphql-client";
 import { useI18n } from "../../shared/i18n/i18n";
@@ -24,6 +25,23 @@ const personasDocument = graphql(`
     }
   }
 `);
+
+// The shape of the role cards, so the picker does not jump when the personas arrive.
+const PersonaCardsSkeleton = () => (
+  <Stack gap="lg">
+    {personaRoles.map((role) => (
+      <Card key={role} withBorder>
+        <Stack gap="xs">
+          <Skeleton height={16} width="30%" />
+          <Group gap="xs">
+            <Skeleton height={36} width={140} />
+            <Skeleton height={36} width={140} />
+          </Group>
+        </Stack>
+      </Card>
+    ))}
+  </Stack>
+);
 
 // The demo login: one click on a persona, no password. The API still enforces its role.
 export const PersonaPicker = ({
@@ -43,7 +61,9 @@ export const PersonaPicker = ({
         <Title order={1}>{t.personas.title}</Title>
         <Text c="dimmed">{t.personas.intro}</Text>
       </Stack>
-      {personas.isPending ? <Loader /> : null}
+      {personas.isPending ? (
+        <WaitingForApi placeholder={<PersonaCardsSkeleton />} />
+      ) : null}
       {personas.isError ? (
         <LoadFailure
           title={t.personas.loadError}
