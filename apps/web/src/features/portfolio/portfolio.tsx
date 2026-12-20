@@ -262,7 +262,7 @@ const PortfolioSkeleton = ({ label }: { readonly label: string }) => (
 // Every live restaurant the account manager owns, activated or not: where they look one up
 // before an inbound call, so the search comes first.
 export const Portfolio = ({ persona }: { readonly persona: Persona }) => {
-  const { t } = useI18n();
+  const { t, format } = useI18n();
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState<PortfolioGroupFilter>("all");
   const [sort, setSort] = useState(defaultPortfolioSort);
@@ -287,6 +287,7 @@ export const Portfolio = ({ persona }: { readonly persona: Persona }) => {
   const shownRestaurants = sortPortfolio(
     filterPortfolio(restaurants, { group, search }),
     sort,
+    format.compareText,
   );
   const shownPage = pageOfPortfolio(shownRestaurants, page);
 

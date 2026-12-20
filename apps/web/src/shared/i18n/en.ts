@@ -31,7 +31,7 @@ export const createEnglish = (format: Format): Messages => {
       loading: "Loading",
       title: "The demo server is waking up",
       body: "The API runs on Render's free plan: it sleeps after fifteen minutes without a visit and starts again in about a minute. The page will show up by itself, no need to reload.",
-      elapsed: (seconds: number) => `Waking up for ${seconds} s`,
+      elapsed: (seconds: number) => `Waking up for ${format.seconds(seconds)}`,
     },
     failures: {
       retry: "Try again",

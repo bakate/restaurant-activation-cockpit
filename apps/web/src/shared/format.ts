@@ -18,6 +18,10 @@ export type Format = {
   readonly month: (firstDay: string) => string;
   // The same month where room is short, on a chart's axis: "févr. 2027".
   readonly shortMonth: (firstDay: string) => string;
+  // A short duration, with the locale's unit: "27 s", "27 sec".
+  readonly seconds: (seconds: number) => string;
+  // Two texts in the locale's alphabetical order, accents and case aside: "Écume" before "Le Zinc".
+  readonly compareText: (left: string, right: string) => number;
 };
 
 export const createFormat = (locale: Locale): Format => {
@@ -50,6 +54,13 @@ export const createFormat = (locale: Locale): Format => {
     timeZone: "Europe/Paris",
   });
 
+  const secondsFormat = new Intl.NumberFormat(intlLocale, {
+    style: "unit",
+    unit: "second",
+    unitDisplay: "short",
+  });
+  const collator = new Intl.Collator(intlLocale, { sensitivity: "base" });
+
   return {
     count: (count, noun) =>
       `${numberFormat.format(count)} ${pluralRules.select(count) === "one" ? noun.one : noun.other}`,
@@ -60,5 +71,7 @@ export const createFormat = (locale: Locale): Format => {
     month: (firstDay) => monthFormat.format(new Date(`${firstDay}T00:00:00Z`)),
     shortMonth: (firstDay) =>
       shortMonthFormat.format(new Date(`${firstDay}T00:00:00Z`)),
+    seconds: (seconds) => secondsFormat.format(seconds),
+    compareText: (left, right) => collator.compare(left, right),
   };
 };

@@ -43,26 +43,31 @@ export const nextPortfolioSort = (
       }
     : { column, direction: firstDirectionOf[column] };
 
-const nameCollator = new Intl.Collator("fr", { sensitivity: "base" });
+type CompareRestaurants = (
+  left: PortfolioRestaurant,
+  right: PortfolioRestaurant,
+) => number;
 
-const compareBy = {
-  name: (left, right) => nameCollator.compare(left.name, right.name),
-  city: (left, right) => nameCollator.compare(left.city, right.city),
-  // ISO days ("2026-10-01") sort as text.
-  wentLiveOn: (left, right) => left.wentLiveOn.localeCompare(right.wentLiveOn),
-  seatedBookingCount: (left, right) =>
-    left.seatedBookingCount - right.seatedBookingCount,
-} as const satisfies Record<
-  PortfolioSortColumn,
-  (left: PortfolioRestaurant, right: PortfolioRestaurant) => number
->;
+// Names and cities follow the visitor's locale, which the cockpit's format knows.
+const comparisonsBy = (compareText: (left: string, right: string) => number) =>
+  ({
+    name: (left, right) => compareText(left.name, right.name),
+    city: (left, right) => compareText(left.city, right.city),
+    // ISO days ("2026-10-01") sort as text.
+    wentLiveOn: (left, right) =>
+      left.wentLiveOn.localeCompare(right.wentLiveOn),
+    seatedBookingCount: (left, right) =>
+      left.seatedBookingCount - right.seatedBookingCount,
+  }) as const satisfies Record<PortfolioSortColumn, CompareRestaurants>;
 
 // Equal values keep a stable order: by name, then by id.
 export const sortPortfolio = (
   restaurants: ReadonlyArray<PortfolioRestaurant>,
   { column, direction }: PortfolioSort,
+  compareText: (left: string, right: string) => number,
 ): Array<PortfolioRestaurant> => {
   const sign = direction === "ascending" ? 1 : -1;
+  const compareBy = comparisonsBy(compareText);
 
   return restaurants.toSorted(
     (left, right) =>

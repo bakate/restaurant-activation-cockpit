@@ -61,7 +61,8 @@ export const createFrench = (format: Format) => {
       loading: "Chargement en cours",
       title: "Le serveur de démo se réveille",
       body: "L'API est hébergée sur l'offre gratuite de Render : elle s'endort après quinze minutes sans visite et redémarre en une minute environ. La page s'affichera d'elle-même, inutile de recharger.",
-      elapsed: (seconds: number) => `Réveil en cours depuis ${seconds} s`,
+      elapsed: (seconds: number) =>
+        `Réveil en cours depuis ${format.seconds(seconds)}`,
     },
     failures: {
       retry: "Réessayer",
