@@ -204,7 +204,15 @@ export const createEnglish = (format: Format): Messages => {
       searchPlaceholder: "Search a restaurant or a city",
       noMatchTitle: "No restaurant found",
       noMatchBody: "No restaurant matches this search.",
-      restaurantCount: (count) => format.count(count, nouns.restaurant),
+      range: ({ first, last, total }) =>
+        `${format.number(first)}–${format.number(last)} of ${format.count(total, nouns.restaurant)}`,
+      breakdownLabel: "Portfolio breakdown",
+      pagination: {
+        label: "Portfolio pages",
+        previous: "Previous page",
+        next: "Next page",
+        page: (page) => `Page ${page}`,
+      },
       groups: {
         all: "All",
         not_activated: "Not activated",

@@ -272,7 +272,23 @@ export const createFrench = (format: Format) => {
       searchPlaceholder: "Rechercher un restaurant ou une ville",
       noMatchTitle: "Aucun restaurant trouvé",
       noMatchBody: "Aucun restaurant ne correspond à cette recherche.",
-      restaurantCount: (count: number) => format.count(count, nouns.restaurant),
+      range: ({
+        first,
+        last,
+        total,
+      }: {
+        readonly first: number;
+        readonly last: number;
+        readonly total: number;
+      }) =>
+        `${format.number(first)}–${format.number(last)} sur ${format.count(total, nouns.restaurant)}`,
+      breakdownLabel: "Répartition du portefeuille",
+      pagination: {
+        label: "Pages du portefeuille",
+        previous: "Page précédente",
+        next: "Page suivante",
+        page: (page: number) => `Page ${page}`,
+      },
       groups: {
         all: "Tous",
         not_activated: "Non activés",
