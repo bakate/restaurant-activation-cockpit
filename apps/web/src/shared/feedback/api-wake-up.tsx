@@ -12,7 +12,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useI18n } from "../i18n/i18n";
 
 // An awake API answers well within this: past it, the visitor is told why they wait.
-export const wakeUpNoticeDelayMs = 3000;
+const wakeUpNoticeDelayMs = 3000;
 
 // Render's free plan takes about a minute to start a sleeping API.
 const typicalWakeUpSeconds = 60;
