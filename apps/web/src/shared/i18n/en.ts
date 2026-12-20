@@ -64,6 +64,15 @@ export const createEnglish = (format: Format): Messages => {
         HEAD_OF_SALES: { one: "Head of sales", other: "Head of sales" },
         ONBOARDING_TEAM: { one: "Onboarding team", other: "Onboarding team" },
       },
+      roleSummaries: {
+        ACCOUNT_MANAGER:
+          "Calls the live restaurants of their portfolio, starting with today's call list.",
+        TEAM_LEAD:
+          "Follows the team's follow-ups, the cohorts and the data quality.",
+        HEAD_OF_SALES: "Sees both teams, like a team lead sees one.",
+        ONBOARDING_TEAM:
+          "Reads the blocked restaurants and what each misses to go live.",
+      },
     },
     dataFreshness: {
       noDataTitle: "No data yet",

@@ -97,6 +97,16 @@ export const createFrench = (format: Format) => {
           other: "Équipe onboarding",
         },
       } satisfies Record<PersonaRole, Noun>,
+      roleSummaries: {
+        ACCOUNT_MANAGER:
+          "Appelle les restaurants live de son portefeuille, en commençant par sa liste d'appels du jour.",
+        TEAM_LEAD:
+          "Suit les relances de son équipe, les cohortes et la qualité des données.",
+        HEAD_OF_SALES:
+          "Voit les deux équipes comme un team lead voit la sienne.",
+        ONBOARDING_TEAM:
+          "Lit les restaurants bloqués et ce qu'il manque à chacun pour passer live.",
+      } satisfies Record<PersonaRole, string>,
     },
     dataFreshness: {
       noDataTitle: "Pas encore de données",
