@@ -57,6 +57,13 @@ export const createFrench = (format: Format) => {
       string
     >,
     localePicker: { label: "Langue" },
+    apiWakeUp: {
+      loading: "Chargement en cours",
+      title: "Le serveur de démo se réveille",
+      body: "L'API est hébergée sur l'offre gratuite de Render : elle s'endort après quinze minutes sans visite et redémarre en une minute environ. La page s'affichera d'elle-même, inutile de recharger.",
+      elapsed: (seconds: number) =>
+        `Réveil en cours depuis ${format.seconds(seconds)}`,
+    },
     failures: {
       retry: "Réessayer",
       reload: "Recharger la page",
@@ -91,6 +98,16 @@ export const createFrench = (format: Format) => {
           other: "Équipe onboarding",
         },
       } satisfies Record<PersonaRole, Noun>,
+      roleSummaries: {
+        ACCOUNT_MANAGER:
+          "Appelle les restaurants live de son portefeuille, en commençant par sa liste d'appels du jour.",
+        TEAM_LEAD:
+          "Suit les relances de son équipe, les cohortes et la qualité des données.",
+        HEAD_OF_SALES:
+          "Voit les deux équipes comme un team lead voit la sienne.",
+        ONBOARDING_TEAM:
+          "Lit les restaurants bloqués et ce qu'il manque à chacun pour passer live.",
+      } satisfies Record<PersonaRole, string>,
     },
     dataFreshness: {
       noDataTitle: "Pas encore de données",
@@ -256,7 +273,23 @@ export const createFrench = (format: Format) => {
       searchPlaceholder: "Rechercher un restaurant ou une ville",
       noMatchTitle: "Aucun restaurant trouvé",
       noMatchBody: "Aucun restaurant ne correspond à cette recherche.",
-      restaurantCount: (count: number) => format.count(count, nouns.restaurant),
+      range: ({
+        first,
+        last,
+        total,
+      }: {
+        readonly first: number;
+        readonly last: number;
+        readonly total: number;
+      }) =>
+        `${format.number(first)}–${format.number(last)} sur ${format.count(total, nouns.restaurant)}`,
+      breakdownLabel: "Répartition du portefeuille",
+      pagination: {
+        label: "Pages du portefeuille",
+        previous: "Page précédente",
+        next: "Page suivante",
+        page: (page: number) => `Page ${page}`,
+      },
       groups: {
         all: "Tous",
         not_activated: "Non activés",

@@ -9,12 +9,19 @@ import { createRoot } from "react-dom/client";
 import { App } from "./app";
 import { ErrorBoundary } from "./shared/feedback/error-boundary";
 import { AppCrash } from "./shared/feedback/feedback";
+import { shouldRetryRequest } from "./shared/graphql-client";
 import { I18nProvider } from "./shared/i18n/i18n";
 
-// The data changes once a night: a view fetched once stays fresh for the visit.
+// The data changes once a night: a view fetched once stays fresh for the visit. A sleeping API is
+// retried every few seconds while Render wakes it up.
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { staleTime: 5 * 60_000, refetchOnWindowFocus: false, retry: 1 },
+    queries: {
+      staleTime: 5 * 60_000,
+      refetchOnWindowFocus: false,
+      retry: shouldRetryRequest,
+      retryDelay: 3000,
+    },
   },
 });
 

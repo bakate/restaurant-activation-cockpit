@@ -27,6 +27,12 @@ export const createEnglish = (format: Format): Messages => {
     nouns,
     localeNames: { fr: "Français", en: "English" },
     localePicker: { label: "Language" },
+    apiWakeUp: {
+      loading: "Loading",
+      title: "The demo server is waking up",
+      body: "The API runs on Render's free plan: it sleeps after fifteen minutes without a visit and starts again in about a minute. The page will show up by itself, no need to reload.",
+      elapsed: (seconds: number) => `Waking up for ${format.seconds(seconds)}`,
+    },
     failures: {
       retry: "Try again",
       reload: "Reload the page",
@@ -57,6 +63,15 @@ export const createEnglish = (format: Format): Messages => {
         TEAM_LEAD: { one: "Team lead", other: "Team leads" },
         HEAD_OF_SALES: { one: "Head of sales", other: "Head of sales" },
         ONBOARDING_TEAM: { one: "Onboarding team", other: "Onboarding team" },
+      },
+      roleSummaries: {
+        ACCOUNT_MANAGER:
+          "Calls the live restaurants of their portfolio, starting with today's call list.",
+        TEAM_LEAD:
+          "Follows the team's follow-ups, the cohorts and the data quality.",
+        HEAD_OF_SALES: "Sees both teams, like a team lead sees one.",
+        ONBOARDING_TEAM:
+          "Reads the blocked restaurants and what each misses to go live.",
       },
     },
     dataFreshness: {
@@ -189,7 +204,15 @@ export const createEnglish = (format: Format): Messages => {
       searchPlaceholder: "Search a restaurant or a city",
       noMatchTitle: "No restaurant found",
       noMatchBody: "No restaurant matches this search.",
-      restaurantCount: (count) => format.count(count, nouns.restaurant),
+      range: ({ first, last, total }) =>
+        `${format.number(first)}–${format.number(last)} of ${format.count(total, nouns.restaurant)}`,
+      breakdownLabel: "Portfolio breakdown",
+      pagination: {
+        label: "Portfolio pages",
+        previous: "Previous page",
+        next: "Next page",
+        page: (page) => `Page ${page}`,
+      },
       groups: {
         all: "All",
         not_activated: "Not activated",
