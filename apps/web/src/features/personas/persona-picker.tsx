@@ -56,6 +56,16 @@ const tileColumns = {
   narrow: { base: 1 },
 } as const;
 
+// Side by side, the cards share their rows (CSS subgrid): a shorter summary does not lift the
+// persona tiles above those of the next card. Out of a grid, the rows simply stack.
+const alignedRows = {
+  display: "grid",
+  gridRow: "span 2",
+  gridTemplateRows: "subgrid",
+  alignContent: "start",
+  rowGap: "var(--mantine-spacing-md)",
+} as const;
+
 // A role card's frame: what the role is for, and how many personas hold it.
 const RoleCard = ({
   role,
@@ -76,31 +86,29 @@ const RoleCard = ({
       aria-labelledby={titleId}
       withBorder
       padding="lg"
-      h="100%"
+      style={alignedRows}
     >
-      <Stack gap="md">
-        <Group gap="sm" wrap="nowrap" align="flex-start">
-          <ThemeIcon variant="light" size="lg" radius="md">
-            <RoleIcon size={20} aria-hidden />
-          </ThemeIcon>
-          <Stack gap={2} style={{ flex: 1 }}>
-            <Group gap="xs">
-              <Title order={2} size="h4" id={titleId}>
-                {t.personas.roles[role].other}
-              </Title>
-              {count === undefined ? null : (
-                <Badge color="muted" variant="light" size="sm" circle>
-                  {count}
-                </Badge>
-              )}
-            </Group>
-            <Text size="sm" c="dimmed">
-              {t.personas.roleSummaries[role]}
-            </Text>
-          </Stack>
-        </Group>
-        {children}
-      </Stack>
+      <Group gap="sm" wrap="nowrap" align="flex-start">
+        <ThemeIcon variant="light" size="lg" radius="md">
+          <RoleIcon size={20} aria-hidden />
+        </ThemeIcon>
+        <Stack gap={2} style={{ flex: 1 }}>
+          <Group gap="xs">
+            <Title order={2} size="h4" id={titleId}>
+              {t.personas.roles[role].other}
+            </Title>
+            {count === undefined ? null : (
+              <Badge color="muted" variant="light" size="sm" circle>
+                {count}
+              </Badge>
+            )}
+          </Group>
+          <Text size="sm" c="dimmed">
+            {t.personas.roleSummaries[role]}
+          </Text>
+        </Stack>
+      </Group>
+      {children}
     </Card>
   );
 };
