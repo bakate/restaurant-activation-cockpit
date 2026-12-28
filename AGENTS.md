@@ -51,7 +51,11 @@ Follow the conventions of the template and of `b2b-order-platform`, the referenc
 - prefer function expressions over function declarations
 - prefer descriptive names; keep functions small and focused
 
-Biome formats and lints the code; there is no Prettier or ESLint. Run `pnpm check` after a change; lint-staged runs Biome on staged files at commit.
+Biome formats and lints the code; there is no Prettier or ESLint. Run `pnpm check` after a change; lint-staged runs Biome on staged files at commit, and the pre-push hook runs the type checks and the unit tests.
+
+## Commits
+
+Conventional commits. The scope is optional, and one of the list in `commitlint.config.js`. The pull request title becomes the commit on `main`, so CI lints it too.
 
 ## Tests
 

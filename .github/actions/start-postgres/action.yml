@@ -1,0 +1,19 @@
+name: Start PostgreSQL
+description: Starts the database of docker-compose.yml, the one of local development.
+
+runs:
+  using: composite
+  steps:
+    # Shared runners hit the anonymous pull limits of public registries. The mirrors serve
+    # Docker Hub's official image; when both refuse, Compose pulls from Docker Hub itself.
+    - name: Pull the image and start the database
+      shell: bash
+      run: |
+        image=$(docker compose config --images postgres)
+        for mirror in mirror.gcr.io/library public.ecr.aws/docker/library; do
+          if docker pull "$mirror/$image"; then
+            docker tag "$mirror/$image" "$image"
+            break
+          fi
+        done
+        docker compose up -d --wait postgres
