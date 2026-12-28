@@ -24,7 +24,7 @@ Milestone S3 has started: an account manager picks their persona on the demo log
 
 ```bash
 pnpm install
-docker compose up -d                     # PostgreSQL 18 with an `app` and an `app_test` database
+docker compose up -d --wait              # PostgreSQL 18 with an `app` and an `app_test` database
 cp apps/api/.env.example apps/api/.env
 pnpm --filter api db:migrate             # creates the raw schema
 pnpm --filter api dev                    # http://localhost:3000/api/health
