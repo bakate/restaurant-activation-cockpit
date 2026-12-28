@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 
-import { createFormat, type Format } from "../format";
+import { createFormat, type Format } from "#src/shared/format";
 import { catalogs } from "./catalogs";
 import type { Messages } from "./fr";
 import { defaultLocale, isLocale, type Locale } from "./locales";

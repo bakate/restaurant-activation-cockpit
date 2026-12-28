@@ -22,6 +22,7 @@ import { PersonasModule } from "./personas/personas.module";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
+      // biome-ignore lint/style/noProcessEnv: decides whether to load .env, before AppConfig exists.
       ignoreEnvFile: process.env.NODE_ENV === "test",
       validate: validateAppConfig,
       // Every value comes from the validated schema: a setting it left undefined never falls back to raw process.env.

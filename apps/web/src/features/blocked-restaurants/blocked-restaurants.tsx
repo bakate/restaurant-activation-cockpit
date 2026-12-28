@@ -9,12 +9,11 @@ import {
   Title,
 } from "@workspace/ui/core";
 import { IconConfetti } from "@workspace/ui/icons";
-
-import { graphql } from "../../generated/graphql";
-import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import type { Persona } from "../personas/persona";
+import { graphql } from "#src/generated/graphql/index";
+import { EmptyMessage, LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 
 const blockedRestaurantsDocument = graphql(`
   query BlockedRestaurants {

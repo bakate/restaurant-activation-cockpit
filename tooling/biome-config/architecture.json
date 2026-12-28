@@ -1,0 +1,156 @@
+{
+  "root": false,
+  "$schema": "https://biomejs.dev/schemas/2.6.11/schema.json",
+  "plugins": [
+    {
+      "path": "./rules/no-parent-import.grit",
+      "resolutionKind": "config"
+    },
+    {
+      "path": "./rules/no-type-assertion.grit",
+      "resolutionKind": "config"
+    },
+    {
+      "path": "./rules/domain-imports.grit",
+      "resolutionKind": "config",
+      "includes": [
+        "**/src/{modules,features}/*/domain/**",
+        "**/src/shared/domain/**",
+        "!**/*.test.ts",
+        "!**/*.module.ts"
+      ]
+    },
+    {
+      "path": "./rules/application-imports.grit",
+      "resolutionKind": "config",
+      "includes": [
+        "**/src/{modules,features}/*/application/**",
+        "**/src/shared/application/**",
+        "!**/*.test.ts",
+        "!**/*.module.ts"
+      ]
+    },
+    {
+      "path": "./rules/infrastructure-imports.grit",
+      "resolutionKind": "config",
+      "includes": [
+        "**/src/{modules,features}/*/infrastructure/**",
+        "**/src/shared/infrastructure/**",
+        "!**/*.test.ts",
+        "!**/*.module.ts"
+      ]
+    },
+    {
+      "path": "./rules/presentation-imports.grit",
+      "resolutionKind": "config",
+      "includes": [
+        "**/src/{modules,features}/*/presentation/**",
+        "**/src/shared/presentation/**",
+        "!**/*.test.ts",
+        "!**/*.module.ts"
+      ]
+    },
+    {
+      "path": "./rules/shared-imports.grit",
+      "resolutionKind": "config",
+      "includes": [
+        "**/src/shared/**",
+        "!**/src/shared/infrastructure/database/schema.ts"
+      ]
+    },
+    {
+      "path": "./rules/no-cross-module-import.grit",
+      "resolutionKind": "config",
+      "includes": ["**/src/{modules,features}/**", "!**/*.module.ts"]
+    },
+    {
+      "path": "./rules/no-throw.grit",
+      "resolutionKind": "config",
+      "includes": [
+        "**/src/{modules,features}/*/domain/**",
+        "**/src/{modules,features}/*/application/**",
+        "!**/*.test.ts"
+      ]
+    },
+    {
+      "path": "./rules/no-ambient-time-or-id.grit",
+      "resolutionKind": "config",
+      "includes": [
+        "**/src/{modules,features}/*/domain/**",
+        "**/src/{modules,features}/*/application/**",
+        "!**/*.test.ts"
+      ]
+    },
+    {
+      "path": "./rules/scenario-title.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.test.ts"]
+    },
+    {
+      "path": "./rules/no-jsx-logical-and.grit",
+      "resolutionKind": "config",
+      "includes": ["**/*.tsx"]
+    },
+    {
+      "path": "./rules/no-to-locale-string.grit",
+      "resolutionKind": "config"
+    }
+  ],
+  "linter": {
+    "rules": {
+      "complexity": {
+        "useMaxParams": {
+          "level": "error",
+          "options": {
+            "max": 2
+          }
+        }
+      },
+      "performance": {
+        "noBarrelFile": "error"
+      },
+      "style": {
+        "noNonNullAssertion": "error",
+        "noProcessEnv": "error"
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noFocusedTests": "error",
+        "noSkippedTests": "error",
+        "noTsIgnore": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["**/*.config.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noProcessEnv": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/src/shared/infrastructure/database/schema.ts"],
+      "linter": {
+        "rules": {
+          "performance": {
+            "noBarrelFile": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.controller.ts", "**/*.module.ts"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "useMaxParams": "off"
+          }
+        }
+      }
+    }
+  ]
+}

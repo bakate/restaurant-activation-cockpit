@@ -1,11 +1,10 @@
 import { randomUUID } from "node:crypto";
-
+import type { IngestionSource } from "@workspace/ingestion-contract/import-batch";
 import type {
   ImportBatchRepository,
   RecordToStore,
   StoreImportBatchResult,
 } from "#src/modules/ingestion/application/ports/import-batch-repository.port";
-import type { IngestionSource } from "#src/modules/ingestion/domain/ingested-record";
 
 // The same semantics as the Drizzle adapter, checked by the same contract scenarios
 // (import-batch-repository.contract.ts).

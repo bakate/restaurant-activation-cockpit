@@ -1,4 +1,4 @@
-import type { PortfolioQuery } from "../../generated/graphql/graphql";
+import type { PortfolioQuery } from "#src/generated/graphql/graphql";
 
 export type PortfolioRestaurant = PortfolioQuery["portfolio"][number];
 

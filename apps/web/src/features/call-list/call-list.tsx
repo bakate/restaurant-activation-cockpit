@@ -26,17 +26,13 @@ import {
   IconUsers,
 } from "@workspace/ui/icons";
 import { type ReactNode, useState } from "react";
-
-import { graphql } from "../../generated/graphql";
-import type { CallListQuery } from "../../generated/graphql/graphql";
-import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import { ProvisionalBadge } from "../activation/activation-state-badge";
-import { EmailDraft } from "../drafts/email-draft";
-import { PastFollowUps } from "../follow-ups/past-follow-ups";
-import { RecordFollowUp } from "../follow-ups/record-follow-up";
-import type { Persona } from "../personas/persona";
+import type { CallListQuery } from "#src/generated/graphql/graphql";
+import { graphql } from "#src/generated/graphql/index";
+import { ProvisionalBadge } from "#src/shared/activation/activation-state-badge.tsx";
+import { EmptyMessage, LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 import {
   type CallListFilter,
   callListFilters,
@@ -44,6 +40,9 @@ import {
   filterCallList,
 } from "./call-list-filter";
 import { isCommitmentEndingSoon } from "./commitment";
+import { EmailDraft } from "./drafts/email-draft.tsx";
+import { PastFollowUps } from "./follow-ups/past-follow-ups.tsx";
+import { RecordFollowUp } from "./follow-ups/record-follow-up.tsx";
 import { describeReason } from "./reasons";
 import {
   describeSimilarRestaurants,
@@ -328,7 +327,7 @@ const CallListSkeleton = ({ label }: { readonly label: string }) => (
 );
 
 const isCallListFilter = (value: string): value is CallListFilter =>
-  (callListFilters as ReadonlyArray<string>).includes(value);
+  callListFilters.some((filter) => filter === value);
 
 // The account manager's at-risk restaurants in call order, every one of them. The tab says how
 // many. It opens on the overdue ones: "this week" means the calls still owed.

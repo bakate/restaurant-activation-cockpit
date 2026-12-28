@@ -6,7 +6,7 @@ import { theme } from "@workspace/ui/theme";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 
-import { I18nProvider } from "../shared/i18n/i18n";
+import { I18nProvider } from "#src/shared/i18n/i18n.tsx";
 
 // A view as the visitor gets it: the cockpit's providers, French by default, no retry behind
 // their back, and no toast or stored locale left by the previous test (Mantine keeps its toasts

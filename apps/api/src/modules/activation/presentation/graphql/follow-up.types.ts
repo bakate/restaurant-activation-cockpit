@@ -14,7 +14,7 @@ import {
   type FollowUpType,
   followUpNoteMaxLength,
 } from "#src/modules/activation/domain/follow-up";
-import { findPersona } from "#src/modules/personas/domain/persona";
+import { findPersona } from "#src/shared/domain/persona";
 
 export enum FollowUpTypeEnum {
   CALL = "call",

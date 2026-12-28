@@ -1,0 +1,9 @@
+language js
+
+JsModuleSource() as $source where {
+  $source <: or {
+    r"[\"']#src/(?:.*/)?(?:application|infrastructure|presentation)/.*",
+    r"[\"'](?:@nestjs/|drizzle-orm|pg[\"'/]|node:|react|@mantine/|@tabler/|@?xstate[\"'/]).*"
+  },
+  register_diagnostic(span=$source, message="`domain` holds business rules only: no outer layer, framework or I/O. Move this code outward, or declare a port in `application/ports` (template ADR 0002).")
+}

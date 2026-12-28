@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "check": "biome check .",
+    "check": "biome check --error-on-warnings .",
     "clean": "rm -rf coverage .turbo .cache",
     "format": "biome format --write .",
     "simulate-day": "tsx --conditions=development src/simulate-day.cli.ts",

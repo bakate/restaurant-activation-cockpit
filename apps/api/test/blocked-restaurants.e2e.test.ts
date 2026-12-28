@@ -3,18 +3,19 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { blockedRestaurantsTable } from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
+import { blockedRestaurantsTable } from "#src/shared/infrastructure/database/cockpit.tables";
 import * as schema from "#src/shared/infrastructure/database/schema";
 import {
   createSystemUnderTest,
   type SystemUnderTest,
 } from "./create-system-under-test";
+import { testDatabaseUrl } from "./test-database-url";
 
-// DATABASE_URL is the test database here (vitest.e2e.config.ts). The API reads the cockpit
+// The API reads the cockpit
 // schema only: the scenarios seed it as a sync would leave it. dbt applies the 14-day rule
 // (dbt/models/marts/blocked_restaurants.sql, and its unit test for the day before): a sync holds a
 // restaurant from the 14th day after its signature, and no longer once it is live.
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: testDatabaseUrl });
 const database = drizzle(pool, { schema });
 
 const onboardingTeam = "onboarding-team-01";

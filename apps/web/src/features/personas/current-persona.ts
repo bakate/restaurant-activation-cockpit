@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 
-import { graphql } from "../../generated/graphql";
-import { executeGraphQL } from "../../shared/graphql-client";
+import { graphql } from "#src/generated/graphql/index";
+import { executeGraphQL } from "#src/shared/graphql-client";
 
 const currentPersonaDocument = graphql(`
   query CurrentPersona {

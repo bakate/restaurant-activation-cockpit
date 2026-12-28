@@ -33,9 +33,9 @@ import { z } from "zod";
 import {
   API_GLOBAL_PREFIX,
   HEALTH_CONTROLLER_PATH,
-} from "#src/shared/presentation/api-routes";
+} from "#src/shared/api-routes";
+import { nameRequestSpanAfterOperation } from "#src/shared/graphql-operation-names";
 import { exportingAllowedAttributesOnly } from "./allowed-attributes";
-import { nameRequestSpanAfterOperation } from "./graphql-operation-names";
 
 export const serviceNamespace = "restaurant-activation-cockpit";
 
@@ -169,6 +169,7 @@ const telemetryEnvironmentSchema = z.object({
 export const startTelemetryFromEnvironment = ({
   serviceName,
   instrument,
+  // biome-ignore lint/style/noProcessEnv: telemetry starts before Nest, so before AppConfig exists.
   environment: variables = process.env,
 }: {
   readonly serviceName: string;

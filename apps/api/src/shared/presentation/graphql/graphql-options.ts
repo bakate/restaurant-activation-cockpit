@@ -9,7 +9,7 @@ import { getComplexity, simpleEstimator } from "graphql-query-complexity/cjs";
 import {
   type ApolloPlugin,
   notingRequestOperations,
-} from "#src/shared/infrastructure/telemetry/graphql-operation-names";
+} from "#src/shared/graphql-operation-names";
 import { createRequestContext } from "./graphql-context";
 
 export const GRAPHQL_PATH = "/graphql";

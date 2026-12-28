@@ -14,6 +14,7 @@ loadEnvFile();
 const run = async (): Promise<void> => {
   // Validated as the API validates it: a rejected URL never shows in the error.
   const { DATABASE_URL } = validateAppConfig({
+    // biome-ignore lint/style/noProcessEnv: a script that runs without Nest validates it itself.
     DATABASE_URL: process.env.DATABASE_URL,
   });
   const pool = new Pool({ connectionString: DATABASE_URL, max: 1 });

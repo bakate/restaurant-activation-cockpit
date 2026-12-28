@@ -7,7 +7,9 @@ import type {
 } from "#src/modules/activation/domain/email-draft";
 import type { ReasonFacts } from "#src/modules/activation/domain/restaurant";
 
-const plural = (count: number, one: string, other: string): string =>
+type Noun = { readonly one: string; readonly other: string };
+
+const plural = (count: number, { one, other }: Noun): string =>
   `${count} ${count > 1 ? other : one}`;
 
 type ReasonKind = ReasonFacts["kind"];
@@ -17,22 +19,24 @@ type FactsOf<TKind extends ReasonKind> = Extract<
   { readonly kind: TKind }
 >;
 
+type ReasonSentences = {
+  readonly observation: string;
+  readonly proposal: string;
+};
+
 // One sentence per reason: what we see, then what we propose. A reason the API does not know yet
 // gets a sentence without its numbers.
 const sentencesByKind: {
-  readonly [TKind in ReasonKind]: (facts: FactsOf<TKind>) => {
-    readonly observation: string;
-    readonly proposal: string;
-  };
+  readonly [TKind in ReasonKind]: (facts: FactsOf<TKind>) => ReasonSentences;
 } = {
   // The days of the activation window, not the days since going live: past day 30 they differ.
   // Its proposal names no concrete fix, which the other reasons propose: none comes twice.
   booking_pace_below_trajectory: (facts) => ({
-    observation: `Votre restaurant compte ${plural(facts.seatedBookingCount, "réservation honorée", "réservations honorées")} sur ses ${facts.daysIntoWindow > 1 ? `${facts.daysIntoWindow} premiers jours` : "premier jour"} en ligne.`,
+    observation: `Votre restaurant compte ${plural(facts.seatedBookingCount, { one: "réservation honorée", other: "réservations honorées" })} sur ses ${facts.daysIntoWindow > 1 ? `${facts.daysIntoWindow} premiers jours` : "premier jour"} en ligne.`,
     proposal: "faire le point ensemble sur ce qui freine les réservations",
   }),
   provisional_activation_lost: (facts) => ({
-    observation: `${plural(facts.lateNoShowCount, "client ne s'est pas présenté", "clients ne se sont pas présentés")} ces derniers jours.`,
+    observation: `${plural(facts.lateNoShowCount, { one: "client ne s'est pas présenté", other: "clients ne se sont pas présentés" })} ces derniers jours.`,
     proposal:
       "regarder ensemble comment confirmer les réservations et rappeler vos clients la veille",
   }),
@@ -58,14 +62,14 @@ const sentencesByKind: {
   }),
 };
 
-const sentencesOf = ({ facts }: DraftReason) =>
-  // The table is keyed by kind, so each entry receives its own facts.
-  (
-    sentencesByKind[facts.kind] as (facts: ReasonFacts) => {
-      readonly observation: string;
-      readonly proposal: string;
-    }
-  )(facts);
+const sentencesOf = ({ facts }: DraftReason): ReasonSentences => {
+  // biome-ignore lint/plugin/no-type-assertion: the table is keyed by kind, so each entry receives its own facts; TypeScript cannot follow that link.
+  const write = sentencesByKind[facts.kind] as (
+    facts: ReasonFacts,
+  ) => ReasonSentences;
+
+  return write(facts);
+};
 
 const missingInformationSentences = {
   similar_restaurant_medians:
@@ -77,7 +81,7 @@ const comparisonOf = (
 ): ReadonlyArray<string> =>
   similar.kind === "medians"
     ? [
-        `Pour repère, les restaurants activés de ${similar.area} ont en médiane ${plural(similar.medianPhotoCount, "photo", "photos")} et ${plural(similar.medianWeekendSlotCount, "créneau", "créneaux")} le week-end.`,
+        `Pour repère, les restaurants activés de ${similar.area} ont en médiane ${plural(similar.medianPhotoCount, { one: "photo", other: "photos" })} et ${plural(similar.medianWeekendSlotCount, { one: "créneau", other: "créneaux" })} le week-end.`,
       ]
     : [];
 
@@ -90,7 +94,7 @@ export const deterministicDraftWriter: DraftWriter = {
 
     const body = [
       "Bonjour,",
-      `Je suis ${facts.accountManagerName}, votre contact chez Tablée. ${facts.restaurant.name} est en ligne depuis ${plural(facts.restaurant.daysSinceLive, "jour", "jours")}, et je voulais faire le point avec vous.`,
+      `Je suis ${facts.accountManagerName}, votre contact chez Tablée. ${facts.restaurant.name} est en ligne depuis ${plural(facts.restaurant.daysSinceLive, { one: "jour", other: "jours" })}, et je voulais faire le point avec vous.`,
       sentences.map(({ observation }) => observation).join(" "),
       ...comparisonOf(facts.similarRestaurants),
       ...facts.missingInformation.map(

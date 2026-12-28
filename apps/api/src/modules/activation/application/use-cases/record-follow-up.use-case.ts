@@ -5,8 +5,8 @@ import type {
   FollowUpOutcome,
   FollowUpType,
 } from "#src/modules/activation/domain/follow-up";
-import type { Persona } from "#src/modules/personas/domain/persona";
 import type { Clock } from "#src/shared/application/ports/clock";
+import type { Persona } from "#src/shared/domain/persona";
 
 export type RecordFollowUpCommand = {
   readonly persona: Persona;

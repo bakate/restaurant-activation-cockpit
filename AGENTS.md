@@ -53,6 +53,8 @@ Follow the conventions of the template and of `b2b-order-platform`, the referenc
 
 Biome formats and lints the code; there is no Prettier or ESLint. Run `pnpm check` after a change; lint-staged runs Biome on staged files at commit, and the pre-push hook runs the type checks and the unit tests.
 
+`pnpm check` also enforces the architecture of `apps/api` and `apps/web` (ADR 0008): the layers, the module boundaries, the `#src/*` imports, the scenario names. Each error says what to do instead. Fix the code rather than the rule; a `biome-ignore` needs a reason a reviewer would accept.
+
 ## Commits
 
 Conventional commits. The scope is optional, and one of the list in `commitlint.config.js`. The pull request title becomes the commit on `main`, so CI lints it too.

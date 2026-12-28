@@ -61,11 +61,15 @@ const comparisonsBy = (compareText: (left: string, right: string) => number) =>
   }) as const satisfies Record<PortfolioSortColumn, CompareRestaurants>;
 
 // Equal values keep a stable order: by name, then by id.
-export const sortPortfolio = (
-  restaurants: ReadonlyArray<PortfolioRestaurant>,
-  { column, direction }: PortfolioSort,
-  compareText: (left: string, right: string) => number,
-): Array<PortfolioRestaurant> => {
+export const sortPortfolio = ({
+  restaurants,
+  sort: { column, direction },
+  compareText,
+}: {
+  readonly restaurants: ReadonlyArray<PortfolioRestaurant>;
+  readonly sort: PortfolioSort;
+  readonly compareText: (left: string, right: string) => number;
+}): Array<PortfolioRestaurant> => {
   const sign = direction === "ascending" ? 1 : -1;
   const compareBy = comparisonsBy(compareText);
 

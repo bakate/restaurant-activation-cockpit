@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Text } from "@workspace/ui/core";
-
-import { graphql } from "../../generated/graphql";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import type { Persona } from "../personas/persona";
+import { graphql } from "#src/generated/graphql/index";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 
 const dataFreshnessDocument = graphql(`
   query DataFreshness {

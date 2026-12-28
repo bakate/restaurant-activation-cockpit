@@ -1,0 +1,11 @@
+language js
+
+or {
+  `$left && $right`,
+  `($left && $right)`
+} as $condition where {
+  $condition <: within JsxExpressionChild(expression=$rendered) where {
+    $rendered <: $condition
+  },
+  register_diagnostic(span=$condition, message="Render with a ternary and an explicit `null` branch: a falsy `0` or `\"\"` on the left of `&&` would be displayed.")
+}

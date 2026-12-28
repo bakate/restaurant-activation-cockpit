@@ -2,11 +2,11 @@ import { Inject, Logger } from "@nestjs/common";
 import { Args, ID, Query, Resolver } from "@nestjs/graphql";
 
 import { DraftEmailUseCase } from "#src/modules/activation/application/use-cases/draft-email.use-case";
-import type { Persona } from "#src/modules/personas/domain/persona";
+import type { Persona } from "#src/shared/domain/persona";
 import {
   AllowedRoles,
   CurrentPersona,
-} from "#src/modules/personas/presentation/graphql/persona-access";
+} from "#src/shared/presentation/graphql/persona-access";
 import {
   type DraftEmailResultGraph,
   DraftEmailResultUnion,

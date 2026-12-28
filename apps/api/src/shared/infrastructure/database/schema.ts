@@ -18,4 +18,4 @@ export {
   similarRestaurantsTable,
   syncsTable,
   thresholdValidationsTable,
-} from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
+} from "#src/shared/infrastructure/database/cockpit.tables";

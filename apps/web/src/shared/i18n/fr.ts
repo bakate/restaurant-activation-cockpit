@@ -4,9 +4,9 @@ import type {
   FollowUpType,
   OnboardingItem,
   PersonaRole,
-} from "../../generated/graphql/graphql";
-import type { Format, Noun } from "../format";
-import type { RequestFailureKind } from "../graphql-client";
+} from "#src/generated/graphql/graphql";
+import type { Format, Noun } from "#src/shared/format";
+import type { RequestFailureKind } from "#src/shared/graphql-client";
 import type { Locale } from "./locales";
 import type {
   BookingPaceFacts,
@@ -398,7 +398,15 @@ export const createFrench = (format: Format) => {
       provisionalHint:
         "Provisoire : un restaurant de la cohorte n'a pas atteint le jour 37, le taux peut encore changer",
       noRate: "–",
-      churnRate: (rate: number, churnedCount: number, count: number) =>
+      churnRate: ({
+        rate,
+        churnedCount,
+        count,
+      }: {
+        readonly rate: number;
+        readonly churnedCount: number;
+        readonly count: number;
+      }) =>
         `${format.percent(rate)} (${format.number(churnedCount)}/${format.number(count)})`,
       gap: signedPoints,
       activationRateChange: signedPoints,

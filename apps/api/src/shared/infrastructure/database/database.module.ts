@@ -13,6 +13,7 @@ import type { AppConfigService } from "#src/config/app.config";
 import * as schema from "./schema";
 
 export type Database = NodePgDatabase<typeof schema>;
+export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 
 export const DATABASE_POOL = Symbol("DATABASE_POOL");
 export const DATABASE = Symbol("DATABASE");

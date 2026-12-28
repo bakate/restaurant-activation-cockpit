@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { findPersona, teams } from "#src/modules/personas/domain/persona";
+import { findPersona, teams } from "#src/shared/domain/persona";
 
 import { summarizeTeamFollowUps } from "./team-follow-ups";
 

@@ -1,7 +1,6 @@
-import type {
-  IngestionSource,
-  RecordPayload,
-} from "#src/modules/ingestion/domain/ingested-record";
+import type { IngestionSource } from "@workspace/ingestion-contract/import-batch";
+
+import type { RecordPayload } from "#src/modules/ingestion/domain/ingested-record";
 
 export type RecordToStore = {
   readonly idempotencyKey: string;

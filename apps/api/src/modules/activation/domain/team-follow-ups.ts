@@ -1,4 +1,4 @@
-import type { Persona, Team } from "#src/modules/personas/domain/persona";
+import type { Persona, Team } from "#src/shared/domain/persona";
 
 import type { CallListEntry } from "./call-list";
 

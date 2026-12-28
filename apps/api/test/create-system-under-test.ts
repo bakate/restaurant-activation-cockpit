@@ -24,16 +24,17 @@ import { configureApp } from "#src/app.setup";
 import { validateAppConfig } from "#src/config/app.config";
 import { DRAFT_WRITER } from "#src/modules/activation/application/ports/draft-writer.port";
 import { AppModule } from "#src/modules/app.module";
+import {
+  API_GLOBAL_PREFIX,
+  HEALTH_CONTROLLER_PATH,
+} from "#src/shared/api-routes";
 import { CLOCK } from "#src/shared/application/ports/clock";
 import { createTestClock } from "#src/shared/application/testing/test-clock";
 import { DATABASE_POOL } from "#src/shared/infrastructure/database/database.module";
 import { REQUEST_ID_HEADER } from "#src/shared/infrastructure/logging/request-id";
-import {
-  API_GLOBAL_PREFIX,
-  HEALTH_CONTROLLER_PATH,
-} from "#src/shared/presentation/api-routes";
 import { PERSONA_HEADER } from "#src/shared/presentation/graphql/graphql-context";
 import { createRecordingDraftWriter } from "./recording-draft-writer";
+import { testDatabaseUrl } from "./test-database-url";
 
 const healthRoute = `/${API_GLOBAL_PREFIX}/${HEALTH_CONTROLLER_PATH}`;
 const crmImportsRoute = `/${API_GLOBAL_PREFIX}/${crmImportsPath}`;
@@ -76,6 +77,7 @@ export const createSystemUnderTest = async ({
   if (environment === "production") {
     builder.overrideProvider(ConfigService).useValue(
       new ConfigService({
+        // biome-ignore lint/style/noProcessEnv: the configuration production would validate, on the test database.
         ...validateAppConfig(process.env),
         NODE_ENV: "production",
       }),
@@ -128,7 +130,7 @@ export const createSystemUnderTest = async ({
         : http().get(`${healthRoute}/live`).set(REQUEST_ID_HEADER, requestId),
     // Does what Neon does when it suspends its compute: the server closes the pool's idle connections.
     closeIdleDatabaseConnections: async () => {
-      const admin = new Client({ connectionString: process.env.DATABASE_URL });
+      const admin = new Client({ connectionString: testDatabaseUrl });
       await admin.connect();
       await admin.query(
         "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = current_database() AND pid <> pg_backend_pid()",

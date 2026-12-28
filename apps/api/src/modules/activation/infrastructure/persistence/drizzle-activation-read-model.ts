@@ -28,9 +28,9 @@ import {
   restaurantActivationsTable,
   similarRestaurantsTable,
   thresholdValidationsTable,
-} from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
-import { readLastSync } from "#src/modules/reverse-etl/infrastructure/persistence/sync-cockpit";
+} from "#src/shared/infrastructure/database/cockpit.tables";
 import type { Database } from "#src/shared/infrastructure/database/database.module";
+import { readLastSync } from "#src/shared/infrastructure/database/last-sync";
 
 import { parseReasonFacts } from "./reason-facts";
 

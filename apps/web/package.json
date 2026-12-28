@@ -3,9 +3,13 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#src/*.tsx": "./src/*.tsx",
+    "#src/*": "./src/*.ts"
+  },
   "scripts": {
     "build": "tsc && vite build",
-    "check": "biome check .",
+    "check": "biome check --error-on-warnings .",
     "clean": "rm -rf dist coverage .turbo .cache",
     "codegen": "graphql-codegen --config codegen.ts",
     "dev": "vite",

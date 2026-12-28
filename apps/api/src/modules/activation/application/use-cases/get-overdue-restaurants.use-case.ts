@@ -2,7 +2,7 @@ import type { CallListEntry } from "#src/modules/activation/domain/call-list";
 import {
   findManagedAccountManager,
   type Persona,
-} from "#src/modules/personas/domain/persona";
+} from "#src/shared/domain/persona";
 
 import type { GetCallListUseCase } from "./get-call-list.use-case";
 

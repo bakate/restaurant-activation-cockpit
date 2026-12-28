@@ -2,10 +2,7 @@ import {
   summarizeTeamFollowUps,
   type TeamFollowUps,
 } from "#src/modules/activation/domain/team-follow-ups";
-import {
-  type Persona,
-  teamsVisibleTo,
-} from "#src/modules/personas/domain/persona";
+import { type Persona, teamsVisibleTo } from "#src/shared/domain/persona";
 
 import type { GetCallListUseCase } from "./get-call-list.use-case";
 

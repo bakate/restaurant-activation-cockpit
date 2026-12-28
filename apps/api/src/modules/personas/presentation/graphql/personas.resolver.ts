@@ -1,9 +1,12 @@
 import { Context, Query, Resolver } from "@nestjs/graphql";
 
-import { personas } from "#src/modules/personas/domain/persona";
+import { personas } from "#src/shared/domain/persona";
 import type { GraphQLRequestContext } from "#src/shared/presentation/graphql/graphql-context";
-import { PersonaType, toPersonaType } from "./persona.types";
-import { AllowedToAnyone } from "./persona-access";
+import {
+  PersonaType,
+  toPersonaType,
+} from "#src/shared/presentation/graphql/persona.types";
+import { AllowedToAnyone } from "#src/shared/presentation/graphql/persona-access";
 
 @Resolver(() => PersonaType)
 export class PersonasResolver {

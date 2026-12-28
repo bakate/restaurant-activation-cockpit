@@ -1,19 +1,3 @@
-import type { PersonaRole } from "../../generated/graphql/graphql";
-
-export type Persona = {
-  readonly id: string;
-  readonly name: string;
-  readonly role: PersonaRole;
-};
-
-// The order of the picker's groups. Their labels are in the catalogs.
-export const personaRoles = [
-  "ACCOUNT_MANAGER",
-  "TEAM_LEAD",
-  "HEAD_OF_SALES",
-  "ONBOARDING_TEAM",
-] as const satisfies ReadonlyArray<PersonaRole>;
-
 // Only the picked id is kept: the API says whose name and role it stands for (currentPersona), so
 // the cockpit never acts on a role it remembers (ADR 0005). A new key: the former one held the whole
 // persona.

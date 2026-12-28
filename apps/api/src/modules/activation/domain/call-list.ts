@@ -79,6 +79,7 @@ const noFollowUpYetReason = (
   catalogEntry: ReasonCatalogEntry | undefined,
 ): Reason => {
   if (catalogEntry === undefined) {
+    // biome-ignore lint/plugin/no-throw: a bug, not an expected failure: every sync copies the whole catalog.
     throw new Error(`The reason catalog has no ${noFollowUpYetCode} reason.`);
   }
 
@@ -116,6 +117,7 @@ export const buildCallList = ({
       const { id } = candidate.restaurant;
       const similar = similarById.get(id);
       if (similar === undefined) {
+        // biome-ignore lint/plugin/no-throw: a bug, not an expected failure: one sync copies both rows.
         throw new Error(`No similar restaurants for ${id}.`);
       }
       const candidateFollowUps = (followUpsById.get(id) ?? []).toSorted(

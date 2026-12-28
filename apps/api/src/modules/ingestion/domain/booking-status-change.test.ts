@@ -32,7 +32,7 @@ describe("A booking status is reported too late more than 7 days after the booke
       tooLate: true,
     },
   ])(
-    "Given a status received $case, then too late is $tooLate",
+    "Given a booked date, when its status is received $case, then too late is $tooLate",
     ({ receivedAt, tooLate }) => {
       expect(
         isReportedTooLate({

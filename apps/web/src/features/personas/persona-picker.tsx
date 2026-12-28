@@ -21,14 +21,13 @@ import {
   IconUsersGroup,
 } from "@workspace/ui/icons";
 import { type ReactNode, useId } from "react";
-
-import { graphql } from "../../generated/graphql";
-import type { PersonaRole } from "../../generated/graphql/graphql";
-import { WaitingForApi } from "../../shared/feedback/api-wake-up";
-import { LoadFailure } from "../../shared/feedback/feedback";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import { type Persona, personaRoles } from "./persona";
+import type { PersonaRole } from "#src/generated/graphql/graphql";
+import { graphql } from "#src/generated/graphql/index";
+import { WaitingForApi } from "#src/shared/feedback/api-wake-up.tsx";
+import { LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 
 const personasDocument = graphql(`
   query Personas {
@@ -39,6 +38,14 @@ const personasDocument = graphql(`
     }
   }
 `);
+
+// The order of the picker's groups. Their labels are in the catalogs.
+const personaRoles = [
+  "ACCOUNT_MANAGER",
+  "TEAM_LEAD",
+  "HEAD_OF_SALES",
+  "ONBOARDING_TEAM",
+] as const satisfies ReadonlyArray<PersonaRole>;
 
 const roleIcons = {
   ACCOUNT_MANAGER: IconPhoneCall,

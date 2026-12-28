@@ -6,9 +6,9 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { DrizzleImportBatchRepository } from "#src/modules/ingestion/infrastructure/persistence/drizzle-import-batch.repository";
 import { backfill } from "#src/modules/ingestion/presentation/cli/backfill";
 import * as schema from "#src/shared/infrastructure/database/schema";
+import { testDatabaseUrl } from "./test-database-url";
 
-// DATABASE_URL is the test database here (vitest.e2e.config.ts).
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: testDatabaseUrl });
 const importBatchRepository = new DrizzleImportBatchRepository(
   drizzle(pool, { schema }),
 );

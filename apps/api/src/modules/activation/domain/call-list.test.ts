@@ -43,11 +43,11 @@ const candidate = ({
   daysLeftInCommitment,
 });
 
-const reason = (
-  restaurantId: string,
-  code: string,
-  weight: number,
-): Reason => ({
+const reason = ({
+  restaurantId,
+  code,
+  weight,
+}: Pick<Reason, "restaurantId" | "code" | "weight">): Reason => ({
   restaurantId,
   code,
   weight,
@@ -113,9 +113,17 @@ describe("Call list", () => {
       factsOf({
         candidates: [candidate({ id: "BO-1" })],
         reasons: [
-          reason("BO-1", "no_menu", 15),
-          reason("BO-1", "booking_pace_below_trajectory", 40),
-          reason("BO-1", "no_weekend_slots_open", 20),
+          reason({ restaurantId: "BO-1", code: "no_menu", weight: 15 }),
+          reason({
+            restaurantId: "BO-1",
+            code: "booking_pace_below_trajectory",
+            weight: 40,
+          }),
+          reason({
+            restaurantId: "BO-1",
+            code: "no_weekend_slots_open",
+            weight: 20,
+          }),
         ],
         followUps: [followUp({ id: "F-1", restaurantId: "BO-1", daysAgo: 2 })],
       }),
@@ -138,9 +146,17 @@ describe("Call list", () => {
             candidate({ id: "BO-2", daysLeftInCommitment: 60 }),
           ],
           reasons: [
-            reason("BO-1", "booking_pace_below_trajectory", 40),
-            reason("BO-2", "booking_pace_below_trajectory", 40),
-            reason("BO-2", "no_photos", 15),
+            reason({
+              restaurantId: "BO-1",
+              code: "booking_pace_below_trajectory",
+              weight: 40,
+            }),
+            reason({
+              restaurantId: "BO-2",
+              code: "booking_pace_below_trajectory",
+              weight: 40,
+            }),
+            reason({ restaurantId: "BO-2", code: "no_photos", weight: 15 }),
           ],
         }),
       ),
@@ -156,8 +172,16 @@ describe("Call list", () => {
             candidate({ id: "BO-2", daysLeftInCommitment: 5 }),
           ],
           reasons: [
-            reason("BO-1", "booking_pace_below_trajectory", 40),
-            reason("BO-2", "booking_pace_below_trajectory", 40),
+            reason({
+              restaurantId: "BO-1",
+              code: "booking_pace_below_trajectory",
+              weight: 40,
+            }),
+            reason({
+              restaurantId: "BO-2",
+              code: "booking_pace_below_trajectory",
+              weight: 40,
+            }),
           ],
         }),
       ),
@@ -194,7 +218,13 @@ describe("Follow-ups on the call list", () => {
     const [entry] = buildCallList(
       factsOf({
         candidates: [candidate({ id: "BO-1" })],
-        reasons: [reason("BO-1", "booking_pace_below_trajectory", 40)],
+        reasons: [
+          reason({
+            restaurantId: "BO-1",
+            code: "booking_pace_below_trajectory",
+            weight: 40,
+          }),
+        ],
       }),
     );
 
@@ -214,7 +244,13 @@ describe("Follow-ups on the call list", () => {
     const [entry] = buildCallList(
       factsOf({
         candidates: [candidate({ id: "BO-1" })],
-        reasons: [reason("BO-1", "booking_pace_below_trajectory", 40)],
+        reasons: [
+          reason({
+            restaurantId: "BO-1",
+            code: "booking_pace_below_trajectory",
+            weight: 40,
+          }),
+        ],
         followUps: [
           followUp({
             id: "F-1",
@@ -237,7 +273,13 @@ describe("Follow-ups on the call list", () => {
     const [entry] = buildCallList(
       factsOf({
         candidates: [candidate({ id: "BO-1" })],
-        reasons: [reason("BO-1", "booking_pace_below_trajectory", 40)],
+        reasons: [
+          reason({
+            restaurantId: "BO-1",
+            code: "booking_pace_below_trajectory",
+            weight: 40,
+          }),
+        ],
         followUps: [
           followUp({ id: "F-1", restaurantId: "BO-1", daysAgo: 7.01 }),
         ],
@@ -256,8 +298,16 @@ describe("Follow-ups on the call list", () => {
           candidate({ id: "BO-2", daysLeftInCommitment: 40 }),
         ],
         reasons: [
-          reason("BO-1", "booking_pace_below_trajectory", 40),
-          reason("BO-2", "booking_pace_below_trajectory", 40),
+          reason({
+            restaurantId: "BO-1",
+            code: "booking_pace_below_trajectory",
+            weight: 40,
+          }),
+          reason({
+            restaurantId: "BO-2",
+            code: "booking_pace_below_trajectory",
+            weight: 40,
+          }),
         ],
         followUps,
       });

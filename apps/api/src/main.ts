@@ -10,7 +10,7 @@ import { Logger } from "nestjs-pino";
 import { configureApp } from "./app.setup";
 import type { AppConfigService } from "./config/app.config";
 import { AppModule } from "./modules/app.module";
-import { API_GLOBAL_PREFIX } from "./shared/presentation/api-routes";
+import { API_GLOBAL_PREFIX } from "./shared/api-routes";
 
 const bootstrap = async (): Promise<void> => {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {

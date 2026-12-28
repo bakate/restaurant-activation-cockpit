@@ -1,4 +1,4 @@
-import type { Format } from "../format";
+import type { Format } from "#src/shared/format";
 import type { Messages } from "./fr";
 
 // dbt's English text is the reference for the reasons: same words, put together from the facts.
@@ -313,7 +313,7 @@ export const createEnglish = (format: Format): Messages => {
       provisionalHint:
         "Provisional: a restaurant of the cohort has not reached day 37, the rate can still change",
       noRate: "–",
-      churnRate: (rate, churnedCount, count) =>
+      churnRate: ({ rate, churnedCount, count }) =>
         `${format.percent(rate)} (${format.number(churnedCount)}/${format.number(count)})`,
       gap: signedPoints,
       activationRateChange: signedPoints,

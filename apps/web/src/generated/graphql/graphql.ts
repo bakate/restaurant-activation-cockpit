@@ -61,16 +61,6 @@ export type CallListQuery = { callList: Array<{ activationScore: number, commitm
       | { __typename: 'SimilarRestaurantMedians', area: string, similarRestaurantCount: number, medianPhotoCount: number, medianWeekendSlotCount: number, medianSeatedBookingCount: number }
      }> };
 
-export type DataFreshnessQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type DataFreshnessQuery = { dataFreshness: { syncedAt: string, asOfDay: string | null, isStale: boolean } | null };
-
-export type QuarantineCountsQueryVariables = Exact<{ [key: string]: never; }>;
-
-
-export type QuarantineCountsQuery = { quarantineCounts: Array<{ source: string, quarantineReason: string, quarantinedRecordCount: number }> };
-
 export type EmailDraftQueryVariables = Exact<{
   restaurantId: string | number;
 }>;
@@ -91,6 +81,16 @@ export type RecordFollowUpMutation = { recordFollowUp:
     | { __typename: 'FollowUp' }
     | { __typename: 'RestaurantNotInPortfolio' }
    };
+
+export type DataFreshnessQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type DataFreshnessQuery = { dataFreshness: { syncedAt: string, asOfDay: string | null, isStale: boolean } | null };
+
+export type QuarantineCountsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type QuarantineCountsQuery = { quarantineCounts: Array<{ source: string, quarantineReason: string, quarantinedRecordCount: number }> };
 
 export type CurrentPersonaQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -217,24 +217,6 @@ export const CallListDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<CallListQuery, CallListQueryVariables>;
-export const DataFreshnessDocument = new TypedDocumentString(`
-    query DataFreshness {
-  dataFreshness {
-    syncedAt
-    asOfDay
-    isStale
-  }
-}
-    `) as unknown as TypedDocumentString<DataFreshnessQuery, DataFreshnessQueryVariables>;
-export const QuarantineCountsDocument = new TypedDocumentString(`
-    query QuarantineCounts {
-  quarantineCounts {
-    source
-    quarantineReason
-    quarantinedRecordCount
-  }
-}
-    `) as unknown as TypedDocumentString<QuarantineCountsQuery, QuarantineCountsQueryVariables>;
 export const EmailDraftDocument = new TypedDocumentString(`
     query EmailDraft($restaurantId: ID!) {
   emailDraft(restaurantId: $restaurantId) {
@@ -253,6 +235,24 @@ export const RecordFollowUpDocument = new TypedDocumentString(`
   }
 }
     `) as unknown as TypedDocumentString<RecordFollowUpMutation, RecordFollowUpMutationVariables>;
+export const DataFreshnessDocument = new TypedDocumentString(`
+    query DataFreshness {
+  dataFreshness {
+    syncedAt
+    asOfDay
+    isStale
+  }
+}
+    `) as unknown as TypedDocumentString<DataFreshnessQuery, DataFreshnessQueryVariables>;
+export const QuarantineCountsDocument = new TypedDocumentString(`
+    query QuarantineCounts {
+  quarantineCounts {
+    source
+    quarantineReason
+    quarantinedRecordCount
+  }
+}
+    `) as unknown as TypedDocumentString<QuarantineCountsQuery, QuarantineCountsQueryVariables>;
 export const CurrentPersonaDocument = new TypedDocumentString(`
     query CurrentPersona {
   currentPersona {

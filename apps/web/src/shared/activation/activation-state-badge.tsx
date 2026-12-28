@@ -8,8 +8,8 @@ import {
 } from "@workspace/ui/icons";
 import type { Intent } from "@workspace/ui/theme";
 
-import type { ActivationState } from "../../generated/graphql/graphql";
-import { useI18n } from "../../shared/i18n/i18n";
+import type { ActivationState } from "#src/generated/graphql/graphql";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
 
 const activationStates = {
   ACTIVATED: { intent: "success", icon: IconCircleCheck },

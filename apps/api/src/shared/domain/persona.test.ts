@@ -51,13 +51,29 @@ describe("Teams", () => {
   );
 
   it.each([
-    ["team-lead-01", "account-manager-06", "account-manager-06"],
-    ["team-lead-01", "account-manager-07", undefined],
-    ["head-of-sales", "account-manager-07", "account-manager-07"],
-    ["head-of-sales", "team-lead-01", undefined],
+    {
+      personaId: "team-lead-01",
+      accountManagerId: "account-manager-06",
+      expected: "account-manager-06",
+    },
+    {
+      personaId: "team-lead-01",
+      accountManagerId: "account-manager-07",
+      expected: undefined,
+    },
+    {
+      personaId: "head-of-sales",
+      accountManagerId: "account-manager-07",
+      expected: "account-manager-07",
+    },
+    {
+      personaId: "head-of-sales",
+      accountManagerId: "team-lead-01",
+      expected: undefined,
+    },
   ])(
-    "Given %s, when they open %s, then the account manager found is %s",
-    (personaId, accountManagerId, expected) => {
+    "Given $personaId, when they open $accountManagerId, then the account manager found is $expected",
+    ({ personaId, accountManagerId, expected }) => {
       expect(
         findManagedAccountManager({
           persona: personaOf(personaId),

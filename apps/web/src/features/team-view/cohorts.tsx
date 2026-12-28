@@ -9,13 +9,12 @@ import {
   Tooltip,
 } from "@workspace/ui/core";
 import { IconCalendarOff, IconHourglass } from "@workspace/ui/icons";
-
-import { graphql } from "../../generated/graphql";
-import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
-import { Figure, type FigureChange } from "../../shared/figure/figure";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import type { Persona } from "../personas/persona";
+import { graphql } from "#src/generated/graphql/index";
+import { EmptyMessage, LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { Figure, type FigureChange } from "#src/shared/figure/figure.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 import { CohortsChart } from "./cohorts-chart";
 
 const cohortsDocument = graphql(`
@@ -46,11 +45,15 @@ type Cohort = NonNullable<
 // The north star's target is "up, month over month": each cohort against the one before it. A
 // provisional rate can still move a lot (a cohort just opened is far below day 37): a change is
 // shown only between two final rates.
-const activationRateChangeOf = (
-  cohort: Cohort,
-  previousCohort: Cohort | undefined,
-  formatChange: FigureChange["format"],
-): FigureChange | undefined =>
+const activationRateChangeOf = ({
+  cohort,
+  previousCohort,
+  formatChange,
+}: {
+  readonly cohort: Cohort;
+  readonly previousCohort: Cohort | undefined;
+  readonly formatChange: FigureChange["format"];
+}): FigureChange | undefined =>
   previousCohort === undefined ||
   cohort.isProvisional ||
   previousCohort.isProvisional
@@ -101,14 +104,18 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
     );
   }
 
-  const churnRateOf = (
-    rate: number | null | undefined,
-    churnedCount: number,
-    count: number,
-  ): string =>
+  const churnRateOf = ({
+    rate,
+    churnedCount,
+    count,
+  }: {
+    readonly rate: number | null | undefined;
+    readonly churnedCount: number;
+    readonly count: number;
+  }): string =>
     rate === null || rate === undefined
       ? t.cohorts.noRate
-      : t.cohorts.churnRate(rate, churnedCount, count);
+      : t.cohorts.churnRate({ rate, churnedCount, count });
 
   return (
     <Stack gap="md">
@@ -134,7 +141,7 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
           {/* A figure and its unit stay on one line: the table scrolls instead. */}
           <Table.Tbody style={{ whiteSpace: "nowrap" }}>
             {/* The latest cohort first: the previous cohort of each is the next row. */}
-            {cohorts.data.cohorts.map((cohort, index, allCohorts) => {
+            {cohorts.data.cohorts.map((cohort, index) => {
               const {
                 cohortMonth,
                 liveRestaurantCount,
@@ -155,11 +162,11 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
                         size="sm"
                         value={activationRate}
                         format={format.percent}
-                        change={activationRateChangeOf(
+                        change={activationRateChangeOf({
                           cohort,
-                          allCohorts[index + 1],
-                          t.cohorts.activationRateChange,
-                        )}
+                          previousCohort: cohorts.data.cohorts[index + 1],
+                          formatChange: t.cohorts.activationRateChange,
+                        })}
                       />
                       {isProvisional ? (
                         <Tooltip label={t.cohorts.provisionalHint} withArrow>
@@ -177,18 +184,18 @@ export const Cohorts = ({ persona }: { readonly persona: Persona }) => {
                     </Group>
                   </Table.Td>
                   <Table.Td ta="right">
-                    {churnRateOf(
-                      validation.activatedChurnRate,
-                      validation.activatedChurnedCount,
-                      validation.activatedCount,
-                    )}
+                    {churnRateOf({
+                      rate: validation.activatedChurnRate,
+                      churnedCount: validation.activatedChurnedCount,
+                      count: validation.activatedCount,
+                    })}
                   </Table.Td>
                   <Table.Td ta="right">
-                    {churnRateOf(
-                      validation.notActivatedChurnRate,
-                      validation.notActivatedChurnedCount,
-                      validation.notActivatedCount,
-                    )}
+                    {churnRateOf({
+                      rate: validation.notActivatedChurnRate,
+                      churnedCount: validation.notActivatedChurnedCount,
+                      count: validation.notActivatedCount,
+                    })}
                   </Table.Td>
                   <Table.Td ta="right">
                     {validation.churnRateGap === null ||

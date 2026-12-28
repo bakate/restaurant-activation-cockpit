@@ -24,12 +24,11 @@ import { CallList, useCallList } from "./features/call-list/call-list";
 import { DataFreshness } from "./features/data-freshness/data-freshness";
 import { DataQuality } from "./features/data-quality/data-quality";
 import { useCurrentPersona } from "./features/personas/current-persona";
+import { PersonaPicker } from "./features/personas/persona-picker";
 import {
-  type Persona,
   readStoredPersonaId,
   storePersonaId,
-} from "./features/personas/persona";
-import { PersonaPicker } from "./features/personas/persona-picker";
+} from "./features/personas/stored-persona";
 import { Portfolio, usePortfolio } from "./features/portfolio/portfolio";
 import { TeamFollowUps } from "./features/team-view/team-follow-ups";
 import type { PersonaRole } from "./generated/graphql/graphql";
@@ -38,6 +37,7 @@ import { ErrorBoundary } from "./shared/feedback/error-boundary";
 import { LoadFailure, ViewCrash } from "./shared/feedback/feedback";
 import { useI18n } from "./shared/i18n/i18n";
 import { LocalePicker } from "./shared/i18n/locale-picker";
+import type { Persona } from "./shared/persona";
 
 // The cohorts carry the chart library: it loads when the tab opens, not with the cockpit.
 const Cohorts = lazy(async () => ({

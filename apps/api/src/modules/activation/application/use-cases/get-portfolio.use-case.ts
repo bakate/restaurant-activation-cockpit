@@ -1,6 +1,6 @@
 import type { ActivationReadModel } from "#src/modules/activation/application/ports/activation-read-model.port";
 import type { Restaurant } from "#src/modules/activation/domain/restaurant";
-import type { Persona } from "#src/modules/personas/domain/persona";
+import type { Persona } from "#src/shared/domain/persona";
 
 // Every live restaurant an account manager owns, activated or not, by name: where they look one
 // up before an inbound call.

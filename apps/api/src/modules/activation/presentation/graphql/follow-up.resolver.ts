@@ -5,11 +5,11 @@ import { z } from "zod";
 
 import { RecordFollowUpUseCase } from "#src/modules/activation/application/use-cases/record-follow-up.use-case";
 import { followUpNoteMaxLength } from "#src/modules/activation/domain/follow-up";
-import type { Persona } from "#src/modules/personas/domain/persona";
+import type { Persona } from "#src/shared/domain/persona";
 import {
   AllowedRoles,
   CurrentPersona,
-} from "#src/modules/personas/presentation/graphql/persona-access";
+} from "#src/shared/presentation/graphql/persona-access";
 import {
   followUpOutcomeOf,
   followUpTypeOf,

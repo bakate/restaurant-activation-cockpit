@@ -1,8 +1,7 @@
-import { count, desc, sql } from "drizzle-orm";
+import { count, sql } from "drizzle-orm";
 import { getTableConfig, type PgTable } from "drizzle-orm/pg-core";
 
 import type { Clock } from "#src/shared/application/ports/clock";
-import type { Database } from "#src/shared/infrastructure/database/database.module";
 import {
   activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
@@ -14,9 +13,15 @@ import {
   similarRestaurantsTable,
   syncsTable,
   thresholdValidationsTable,
-} from "./cockpit.tables";
-
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+} from "#src/shared/infrastructure/database/cockpit.tables";
+import type {
+  Database,
+  Transaction,
+} from "#src/shared/infrastructure/database/database.module";
+import {
+  type LastSync,
+  readLastSync,
+} from "#src/shared/infrastructure/database/last-sync";
 
 // dbt builds the marts in this schema (dbt/profiles.yml).
 const martSchema = "analytics";
@@ -42,12 +47,6 @@ const martCopies = [
   { mart: "threshold_validation", table: thresholdValidationsTable },
   { mart: "quarantine_counts", table: quarantineCountsTable },
 ] as const satisfies ReadonlyArray<MartCopy>;
-
-export type LastSync = {
-  readonly syncedAt: Temporal.Instant;
-  // The day the marts describe; null when they were empty.
-  readonly asOfDay: string | null;
-};
 
 // "unchanged": the marts held nothing new, so no sync was recorded and lastSync is the earlier one.
 export type SyncCockpitResult = {
@@ -124,28 +123,6 @@ const countRows = async (
   return row?.rowCount ?? 0;
 };
 
-const selectLastSync = async (
-  executor: Database | Transaction,
-): Promise<LastSync | undefined> => {
-  const [lastSync] = await executor
-    .select({ syncedAt: syncsTable.syncedAt, asOfDay: syncsTable.asOfDay })
-    .from(syncsTable)
-    .orderBy(desc(syncsTable.syncedAt))
-    .limit(1);
-
-  return (
-    lastSync && {
-      syncedAt: Temporal.Instant.from(lastSync.syncedAt),
-      asOfDay: lastSync.asOfDay,
-    }
-  );
-};
-
-// The last successful sync, whose date the cockpit shows: undefined before the first one.
-export const readLastSync = (
-  database: Database,
-): Promise<LastSync | undefined> => selectLastSync(database);
-
 // The in-house reverse ETL: copies the marts of the analytics schema into the cockpit schema, in
 // one transaction. Readers see the previous sync until it commits, and keep seeing it if any
 // statement fails. Run again on the same marts, it changes nothing and records no sync.
@@ -167,7 +144,7 @@ export const syncCockpit = ({
       changedRowCount += await copyMart(transaction, martCopy);
     }
 
-    const previousSync = await selectLastSync(transaction);
+    const previousSync = await readLastSync(transaction);
     if (changedRowCount === 0 && previousSync !== undefined) {
       return { status: "unchanged", changedRowCount, lastSync: previousSync };
     }

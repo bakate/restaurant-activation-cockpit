@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readStoredPersonaId, storePersonaId } from "./persona";
+import { readStoredPersonaId, storePersonaId } from "./stored-persona";
 
 const storageOf = (entries: Map<string, string>) => ({
   getItem: (key: string) => entries.get(key) ?? null,

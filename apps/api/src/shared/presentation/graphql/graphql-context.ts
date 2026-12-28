@@ -1,9 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import {
-  findPersona,
-  type Persona,
-} from "#src/modules/personas/domain/persona";
+import { findPersona, type Persona } from "#src/shared/domain/persona";
 
 // The demo login sends the picked persona's id in this header on every request (ADR 0005).
 export const PERSONA_HEADER = "x-demo-persona";

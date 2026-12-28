@@ -3,8 +3,8 @@ import { Group, Stack, Text } from "@workspace/ui/core";
 import type {
   FollowUpOutcome,
   FollowUpType,
-} from "../../generated/graphql/graphql";
-import { useI18n } from "../../shared/i18n/i18n";
+} from "#src/generated/graphql/graphql";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
 import { followUpTypeIcons } from "./follow-up-icons";
 
 export type PastFollowUp = {

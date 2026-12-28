@@ -4,9 +4,9 @@ import { afterAll } from "vitest";
 import { DrizzleImportBatchRepository } from "#src/modules/ingestion/infrastructure/persistence/drizzle-import-batch.repository";
 import { describeImportBatchRepositoryContract } from "#src/modules/ingestion/infrastructure/persistence/import-batch-repository.contract";
 import * as schema from "#src/shared/infrastructure/database/schema";
+import { testDatabaseUrl } from "./test-database-url";
 
-// DATABASE_URL is the test database here (vitest.e2e.config.ts).
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: testDatabaseUrl });
 
 afterAll(async () => {
   await pool.end();

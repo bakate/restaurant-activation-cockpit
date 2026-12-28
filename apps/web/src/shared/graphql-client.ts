@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { TypedDocumentString } from "../generated/graphql/graphql";
+import type { TypedDocumentString } from "#src/generated/graphql/graphql";
 
 // The demo login sends the picked persona with every request; the API enforces its role (ADR 0005).
 const personaHeader = "x-demo-persona";
@@ -116,5 +116,6 @@ export const executeGraphQL = async <TResult, TVariables>({
     );
   }
 
+  // biome-ignore lint/plugin/no-type-assertion: codegen types the document from the API's own SDL, and CI checks both are in step (ADR 0002).
   return data as TResult;
 };

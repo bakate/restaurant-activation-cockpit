@@ -1,8 +1,9 @@
 import { Controller, Get, HttpStatus, Inject } from "@nestjs/common";
+// biome-ignore lint/plugin/presentation-imports: the readiness probe checks the pool itself, with no use case.
 import type { Pool } from "pg";
-
+import { HEALTH_CONTROLLER_PATH } from "#src/shared/api-routes";
+// biome-ignore lint/plugin/presentation-imports: the readiness probe checks the pool itself, with no use case.
 import { DATABASE_POOL } from "#src/shared/infrastructure/database/database.module";
-import { HEALTH_CONTROLLER_PATH } from "#src/shared/presentation/api-routes";
 import {
   ProblemDetailsException,
   serverProblems,

@@ -7,13 +7,13 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { LocalePicker } from "../../shared/i18n/locale-picker";
+import { LocalePicker } from "#src/shared/i18n/locale-picker.tsx";
+import type { Persona } from "#src/shared/persona";
 import {
   answerRequestsWith,
   graphQLAnswer,
   renderView,
-} from "../../test/render-view";
-import type { Persona } from "../personas/persona";
+} from "#src/test/render-view.tsx";
 import { Cohorts } from "./cohorts";
 import { TeamFollowUps } from "./team-follow-ups";
 

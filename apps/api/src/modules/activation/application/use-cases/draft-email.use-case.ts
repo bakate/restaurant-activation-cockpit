@@ -4,7 +4,7 @@ import {
   draftFactsOf,
   type EmailDraft,
 } from "#src/modules/activation/domain/email-draft";
-import type { Persona } from "#src/modules/personas/domain/persona";
+import type { Persona } from "#src/shared/domain/persona";
 import type { GetCallListUseCase } from "./get-call-list.use-case";
 
 // Expected failures, not errors: the restaurant is not on the account manager's call list (or

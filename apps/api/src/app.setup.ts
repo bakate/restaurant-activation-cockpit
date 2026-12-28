@@ -3,7 +3,7 @@ import { maximumImportBodyBytes } from "@workspace/ingestion-contract/import-bat
 import helmet from "helmet";
 import { Logger } from "nestjs-pino";
 
-import { API_GLOBAL_PREFIX } from "./shared/presentation/api-routes";
+import { API_GLOBAL_PREFIX } from "./shared/api-routes";
 
 // No CORS: the browser reaches the API through the Netlify proxy, on the same origin (ADR 0002).
 export const configureApp = ({
