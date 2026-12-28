@@ -35,10 +35,7 @@ export type DeliveredDay = {
 };
 
 type BatchCount =
-  | "recordCount"
-  | "storedCount"
-  | "duplicateCount"
-  | "rejectedCount";
+  "recordCount" | "storedCount" | "duplicateCount" | "rejectedCount";
 
 const summarize = ({
   source,

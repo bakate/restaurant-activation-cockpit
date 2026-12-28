@@ -1,4 +1,3 @@
-import type { ApolloServerPlugin } from "@apollo/server";
 import type { ApolloDriverConfig } from "@nestjs/apollo";
 import { Logger } from "@nestjs/common";
 import { GraphQLError, type GraphQLFormattedError } from "graphql";
@@ -7,7 +6,10 @@ import depthLimit from "graphql-depth-limit";
 // next to the one Nest requires, which then rejects the schema as "from another realm".
 import { getComplexity, simpleEstimator } from "graphql-query-complexity/cjs";
 
-import { notingRequestOperations } from "#src/shared/infrastructure/telemetry/graphql-operation-names";
+import {
+  type ApolloPlugin,
+  notingRequestOperations,
+} from "#src/shared/infrastructure/telemetry/graphql-operation-names";
 import { createRequestContext } from "./graphql-context";
 
 export const GRAPHQL_PATH = "/graphql";
@@ -24,7 +26,7 @@ const tooComplex = (complexity: number): GraphQLError =>
   );
 
 // Rejects an over-complex query once it is parsed and validated, before any resolver runs.
-const complexityLimit: ApolloServerPlugin = {
+const complexityLimit: ApolloPlugin = {
   requestDidStart: async () => ({
     didResolveOperation: async ({ request, document, schema }) => {
       const complexity = getComplexity({

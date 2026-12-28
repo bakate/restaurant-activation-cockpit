@@ -1,6 +1,10 @@
 import type { IncomingMessage } from "node:http";
-import type { ApolloServerPlugin } from "@apollo/server";
+import type { ApolloDriverConfig } from "@nestjs/apollo";
 import type { Span } from "@opentelemetry/api";
+
+// @nestjs/apollo is ESM only and takes the ESM types of @apollo/server, which this CommonJS build
+// cannot import by name: the driver's own options give them.
+export type ApolloPlugin = NonNullable<ApolloDriverConfig["plugins"]>[number];
 
 // Every GraphQL operation reaches the same route: the request's span would read "POST /api/graphql"
 // for all of them. The GraphQL server notes the operation once it has parsed it, and the HTTP
@@ -14,16 +18,16 @@ type RequestOperation = {
 const operationByRequest = new WeakMap<IncomingMessage, RequestOperation>();
 
 // The GraphQL server's side: notes each request's operation.
-export const notingRequestOperations: ApolloServerPlugin<{
-  readonly req: IncomingMessage;
-}> = {
+export const notingRequestOperations: ApolloPlugin = {
   requestDidStart: async () => ({
     didResolveOperation: async ({ operation, operationName, contextValue }) => {
       if (operation === undefined) {
         return;
       }
 
-      operationByRequest.set(contextValue.req, {
+      const { req }: { readonly req: IncomingMessage } = contextValue;
+
+      operationByRequest.set(req, {
         type: operation.operation,
         name: operationName ?? undefined,
       });

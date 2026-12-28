@@ -1,4 +1,5 @@
 import type { IncomingMessage } from "node:http";
+import { createRequire } from "node:module";
 import { context, metrics, propagation, trace } from "@opentelemetry/api";
 import { AsyncLocalStorageContextManager } from "@opentelemetry/context-async-hooks";
 import {
@@ -130,6 +131,12 @@ export const startTelemetry = ({
       meterProvider,
       instrumentations: createApiInstrumentations(),
     });
+    // NestJS is ESM only and imports express, which the instrumentation patches only when it is
+    // required: requiring Nest's own copy first patches the instance Nest then imports.
+    const nestExpress = createRequire(__filename).resolve(
+      "@nestjs/platform-express",
+    );
+    createRequire(nestExpress)("express");
   }
 
   return {
