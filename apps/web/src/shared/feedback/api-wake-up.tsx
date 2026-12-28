@@ -9,7 +9,7 @@ import {
 import { IconZzz } from "@workspace/ui/icons";
 import { type ReactNode, useEffect, useState } from "react";
 
-import { useI18n } from "../i18n/i18n";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
 
 // An awake API answers well within this: past it, the visitor is told why they wait.
 const wakeUpNoticeDelayMs = 3000;

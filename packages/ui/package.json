@@ -15,7 +15,7 @@
   },
   "scripts": {
     "build": "tsc --noEmit",
-    "check": "biome check .",
+    "check": "biome check --error-on-warnings .",
     "clean": "rm -rf dist coverage .turbo .cache",
     "format": "biome format --write .",
     "typecheck": "tsc --noEmit"

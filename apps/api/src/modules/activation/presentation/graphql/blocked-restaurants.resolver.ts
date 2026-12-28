@@ -2,7 +2,7 @@ import { Inject } from "@nestjs/common";
 import { Query, Resolver } from "@nestjs/graphql";
 
 import { GetBlockedRestaurantsUseCase } from "#src/modules/activation/application/use-cases/get-blocked-restaurants.use-case";
-import { AllowedRoles } from "#src/modules/personas/presentation/graphql/persona-access";
+import { AllowedRoles } from "#src/shared/presentation/graphql/persona-access";
 import {
   BlockedRestaurantType,
   toBlockedRestaurantType,

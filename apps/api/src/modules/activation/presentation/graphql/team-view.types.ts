@@ -12,7 +12,7 @@ import type { TeamFollowUps } from "#src/modules/activation/domain/team-follow-u
 import {
   PersonaType,
   toPersonaType,
-} from "#src/modules/personas/presentation/graphql/persona.types";
+} from "#src/shared/presentation/graphql/persona.types";
 import { CallListEntryType, toCallListEntryType } from "./activation.types";
 
 @ObjectType("AccountManagerFollowUps", {

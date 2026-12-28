@@ -1,10 +1,5 @@
+// biome-ignore lint/plugin/domain-imports: a SHA-256 of the payload is a pure function, not I/O.
 import { createHash } from "node:crypto";
-
-// The contract owns the list of sources: a new source is one edit there.
-export {
-  type IngestionSource,
-  ingestionSources,
-} from "@workspace/ingestion-contract/import-batch";
 
 export type RecordPayload = Readonly<Record<string, unknown>>;
 

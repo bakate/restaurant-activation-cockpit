@@ -9,16 +9,17 @@ import {
   restaurantActivationsTable,
   similarRestaurantsTable,
   syncsTable,
-} from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
+} from "#src/shared/infrastructure/database/cockpit.tables";
 import * as schema from "#src/shared/infrastructure/database/schema";
 import {
   createSystemUnderTest,
   type SystemUnderTest,
 } from "./create-system-under-test";
+import { testDatabaseUrl } from "./test-database-url";
 
-// DATABASE_URL is the test database here (vitest.e2e.config.ts). The API reads the cockpit
+// The API reads the cockpit
 // schema only: the scenarios seed it as a sync would leave it.
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: testDatabaseUrl });
 const database = drizzle(pool, { schema });
 
 const camille = "account-manager-01";

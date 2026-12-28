@@ -5,7 +5,7 @@ import {
   followUpOutcomes,
   followUpTypes,
 } from "#src/modules/activation/domain/follow-up";
-import { cockpitSchema } from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
+import { cockpitSchema } from "#src/shared/infrastructure/database/cockpit.tables";
 
 // The follow-ups account managers record in the cockpit: the one table of the cockpit schema the
 // API writes, and no sync copies or deletes. No foreign key to restaurant_activations: a sync may

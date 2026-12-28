@@ -6,7 +6,7 @@ import type { AppConfigService } from "#src/config/app.config";
 import {
   API_GLOBAL_PREFIX,
   HEALTH_CONTROLLER_PATH,
-} from "#src/shared/presentation/api-routes";
+} from "#src/shared/api-routes";
 import { REQUEST_ID_HEADER, resolveRequestId } from "./request-id";
 
 const healthRoutePrefix = `/${API_GLOBAL_PREFIX}/${HEALTH_CONTROLLER_PATH}`;

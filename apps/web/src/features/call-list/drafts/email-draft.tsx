@@ -21,12 +21,11 @@ import {
   IconSparkles,
 } from "@workspace/ui/icons";
 import { useState } from "react";
-
-import { graphql } from "../../generated/graphql";
-import { LoadFailure } from "../../shared/feedback/feedback";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import type { Persona } from "../personas/persona";
+import { graphql } from "#src/generated/graphql/index";
+import { LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 
 const emailDraftDocument = graphql(`
   query EmailDraft($restaurantId: ID!) {

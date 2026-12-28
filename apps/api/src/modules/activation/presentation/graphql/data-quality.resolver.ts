@@ -3,7 +3,7 @@ import { Query, Resolver } from "@nestjs/graphql";
 
 import { GetQuarantineCountsUseCase } from "#src/modules/activation/application/use-cases/get-quarantine-counts.use-case";
 import type { QuarantineCount } from "#src/modules/activation/domain/quarantine";
-import { AllowedRoles } from "#src/modules/personas/presentation/graphql/persona-access";
+import { AllowedRoles } from "#src/shared/presentation/graphql/persona-access";
 import { QuarantineCountType } from "./data-quality.types";
 
 // The data quality panel: counts over all the teams, so team leads and the head of sales read it,

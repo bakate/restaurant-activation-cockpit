@@ -4,7 +4,7 @@ import "@workspace/ui/charts.css";
 import { Box, Text } from "@workspace/ui/core";
 import { useId } from "react";
 
-import { useI18n } from "../../shared/i18n/i18n";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
 
 export type ChartedCohort = {
   readonly cohortMonth: string;

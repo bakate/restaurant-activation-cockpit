@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton, Stack, Table, Text } from "@workspace/ui/core";
 import { IconDatabaseOff, IconShieldOff } from "@workspace/ui/icons";
-
-import { graphql } from "../../generated/graphql";
-import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
-import { Figure } from "../../shared/figure/figure";
-import { executeGraphQL } from "../../shared/graphql-client";
-import type { Messages } from "../../shared/i18n/fr";
-import { useI18n } from "../../shared/i18n/i18n";
-import type { Persona } from "../personas/persona";
+import { graphql } from "#src/generated/graphql/index";
+import { EmptyMessage, LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { Figure } from "#src/shared/figure/figure.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import type { Messages } from "#src/shared/i18n/fr";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 
 const dataQualityDocument = graphql(`
   query QuarantineCounts {

@@ -17,7 +17,22 @@ type NightlyBatchStep = (typeof nightlyBatchSteps)[number];
 
 type StepOutcome = "success" | "failure" | "cancelled" | "skipped";
 
-// A job's conclusion, as GitHub reports it. A step after a failed one is skipped.
+// A job's conclusion, as GitHub reports it.
+const conclusions = [
+  "success",
+  "failure",
+  "timed_out",
+  "startup_failure",
+  "action_required",
+  "stale",
+  "neutral",
+  "cancelled",
+  "skipped",
+] as const;
+
+type Conclusion = (typeof conclusions)[number];
+
+// A step after a failed one is skipped.
 const stepOutcomeByConclusion = {
   success: "success",
   failure: "failure",
@@ -28,11 +43,7 @@ const stepOutcomeByConclusion = {
   neutral: "success",
   cancelled: "cancelled",
   skipped: "skipped",
-} as const satisfies Record<string, StepOutcome>;
-
-type Conclusion = keyof typeof stepOutcomeByConclusion;
-
-const conclusions = Object.keys(stepOutcomeByConclusion) as Array<Conclusion>;
+} as const satisfies Record<Conclusion, StepOutcome>;
 
 // What GitHub answers on GET /repos/{owner}/{repo}/actions/runs/{run_id}/attempts/{attempt}/jobs:
 // the fields the report reads.
@@ -55,7 +66,7 @@ type StepRun = {
 };
 
 const isNightlyBatchStep = (name: string): name is NightlyBatchStep =>
-  (nightlyBatchSteps as ReadonlyArray<string>).includes(name);
+  nightlyBatchSteps.some((step) => step === name);
 
 // Reads the run's jobs from GitHub's answer. A step GitHub does not list never ran: the run was
 // cancelled before it.

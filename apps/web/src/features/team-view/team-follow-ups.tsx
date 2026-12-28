@@ -20,13 +20,12 @@ import {
   IconPhoneCheck,
 } from "@workspace/ui/icons";
 import { useState } from "react";
-
-import { graphql } from "../../generated/graphql";
-import { LoadFailure } from "../../shared/feedback/feedback";
-import { Figure } from "../../shared/figure/figure";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import type { Persona } from "../personas/persona";
+import { graphql } from "#src/generated/graphql/index";
+import { LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { Figure } from "#src/shared/figure/figure.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 import {
   type OpenedAccountManager,
   OverdueRestaurants,
@@ -194,11 +193,11 @@ export const TeamFollowUps = ({ persona }: { readonly persona: Persona }) => {
       <Text size="sm" c="dimmed">
         {t.teamView.intro}
       </Text>
-      {teams.data.teams.map((team, _, allTeams) => (
+      {teams.data.teams.map((team) => (
         <Stack key={team.teamLead.id} gap="sm" component="section">
           {/* A team lead's one team is theirs, named in the header already: only the head of
               sales needs to tell the teams apart. */}
-          {allTeams.length > 1 ? (
+          {teams.data.teams.length > 1 ? (
             <Title order={2} size="h4">
               {t.teamView.teamTitle(team.teamLead.name)}
             </Title>

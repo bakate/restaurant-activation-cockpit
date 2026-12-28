@@ -1,5 +1,5 @@
-import type { CallListQuery } from "../../generated/graphql/graphql";
-import type { Messages } from "../../shared/i18n/fr";
+import type { CallListQuery } from "#src/generated/graphql/graphql";
+import type { Messages } from "#src/shared/i18n/fr";
 
 export type SimilarRestaurants =
   CallListQuery["callList"][number]["similarRestaurants"];

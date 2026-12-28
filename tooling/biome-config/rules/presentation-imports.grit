@@ -1,0 +1,9 @@
+language js
+
+JsModuleSource() as $source where {
+  $source <: or {
+    r"[\"']#src/(?:.*/)?infrastructure/.*",
+    r"[\"'](?:drizzle-orm|pg[\"'/]).*"
+  },
+  register_diagnostic(span=$source, message="`presentation` calls a use case and never reaches `infrastructure` directly (template ADR 0002).")
+}

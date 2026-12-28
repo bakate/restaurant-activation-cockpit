@@ -1,9 +1,6 @@
 import { Field, ID, ObjectType, registerEnumType } from "@nestjs/graphql";
 
-import type {
-  Persona,
-  PersonaRole,
-} from "#src/modules/personas/domain/persona";
+import type { Persona, PersonaRole } from "#src/shared/domain/persona";
 
 export enum PersonaRoleType {
   ACCOUNT_MANAGER = "account_manager",

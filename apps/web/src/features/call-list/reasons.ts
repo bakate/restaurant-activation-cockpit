@@ -9,9 +9,9 @@ import {
   IconTrendingDown,
 } from "@workspace/ui/icons";
 
-import type { CallListQuery } from "../../generated/graphql/graphql";
-import type { Messages } from "../../shared/i18n/fr";
-import type { ReasonText } from "../../shared/i18n/reason-facts";
+import type { CallListQuery } from "#src/generated/graphql/graphql";
+import type { Messages } from "#src/shared/i18n/fr";
+import type { ReasonText } from "#src/shared/i18n/reason-facts";
 
 export type CallListReason =
   CallListQuery["callList"][number]["reasons"][number];

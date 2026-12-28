@@ -1,3 +1,5 @@
+import type { IngestionSource } from "@workspace/ingestion-contract/import-batch";
+
 import type {
   ImportBatchRepository,
   RecordToStore,
@@ -5,7 +7,6 @@ import type {
 import { isReportedTooLate } from "#src/modules/ingestion/domain/booking-status-change";
 import {
   hashPayload,
-  type IngestionSource,
   type RecordPayload,
 } from "#src/modules/ingestion/domain/ingested-record";
 import type { Clock } from "#src/shared/application/ports/clock";

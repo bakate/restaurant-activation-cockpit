@@ -6,7 +6,7 @@ import {
   answerRequestsWith,
   graphQLAnswer,
   renderView,
-} from "../../test/render-view";
+} from "#src/test/render-view.tsx";
 import { PersonaPicker } from "./persona-picker";
 
 describe("PersonaPicker", () => {

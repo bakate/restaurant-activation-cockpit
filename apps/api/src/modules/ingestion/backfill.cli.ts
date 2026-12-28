@@ -12,7 +12,7 @@ import { validateAppConfig } from "#src/config/app.config";
 import { loadEnvFile } from "#src/config/load-env-file";
 import { DrizzleImportBatchRepository } from "#src/modules/ingestion/infrastructure/persistence/drizzle-import-batch.repository";
 import * as schema from "#src/shared/infrastructure/database/schema";
-import { backfill } from "./backfill";
+import { backfill } from "./presentation/cli/backfill";
 
 loadEnvFile();
 
@@ -69,6 +69,7 @@ const run = async (): Promise<void> => {
   const options = parseOptions();
   // Validated as the API validates it: a rejected URL never shows in the error.
   const { DATABASE_URL } = validateAppConfig({
+    // biome-ignore lint/style/noProcessEnv: a script that runs without Nest validates it itself.
     DATABASE_URL: process.env.DATABASE_URL,
   });
   const pool = new Pool({ connectionString: DATABASE_URL, max: 1 });

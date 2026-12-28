@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createFormat } from "../../shared/format";
-import { catalogs } from "../../shared/i18n/catalogs";
+import { createFormat } from "#src/shared/format";
+import { catalogs } from "#src/shared/i18n/catalogs";
 import { type CallListReason, describeReason } from "./reasons";
 
 const french = catalogs.fr(createFormat("fr"));

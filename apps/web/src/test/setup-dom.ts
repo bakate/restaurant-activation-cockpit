@@ -10,7 +10,7 @@ if (typeof window !== "undefined") {
       addEventListener: () => undefined,
       removeEventListener: () => undefined,
       dispatchEvent: () => false,
-    }) as MediaQueryList;
+    }) satisfies MediaQueryList;
 
   window.ResizeObserver ??= class {
     observe(): void {}

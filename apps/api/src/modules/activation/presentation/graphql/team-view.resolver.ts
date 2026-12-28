@@ -5,11 +5,11 @@ import { GetCohortsUseCase } from "#src/modules/activation/application/use-cases
 import { GetOverdueRestaurantsUseCase } from "#src/modules/activation/application/use-cases/get-overdue-restaurants.use-case";
 import { GetTeamFollowUpsUseCase } from "#src/modules/activation/application/use-cases/get-team-follow-ups.use-case";
 import type { Cohort } from "#src/modules/activation/domain/cohort";
-import type { Persona } from "#src/modules/personas/domain/persona";
+import type { Persona } from "#src/shared/domain/persona";
 import {
   AllowedRoles,
   CurrentPersona,
-} from "#src/modules/personas/presentation/graphql/persona-access";
+} from "#src/shared/presentation/graphql/persona-access";
 import {
   CohortType,
   type OverdueRestaurantsResultGraph,

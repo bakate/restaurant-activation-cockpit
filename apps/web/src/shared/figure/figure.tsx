@@ -7,7 +7,7 @@ import {
 import type { Icon } from "@workspace/ui/icons";
 import { useId } from "react";
 
-import { useI18n } from "../i18n/i18n";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
 
 export type FigureChange = {
   // The change from the previous figure, in the unit of the figure: a rate's change is a rate.

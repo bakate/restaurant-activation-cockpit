@@ -1,13 +1,13 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LocalePicker } from "../../shared/i18n/locale-picker";
+import { LocalePicker } from "#src/shared/i18n/locale-picker.tsx";
+import type { Persona } from "#src/shared/persona";
 import {
   answerRequestsWith,
   graphQLAnswer,
   renderView,
-} from "../../test/render-view";
-import type { Persona } from "../personas/persona";
+} from "#src/test/render-view.tsx";
 import { DataQuality } from "./data-quality";
 
 const claire: Persona = {

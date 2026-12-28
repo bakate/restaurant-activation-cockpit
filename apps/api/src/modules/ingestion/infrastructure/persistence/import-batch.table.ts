@@ -1,3 +1,4 @@
+import { ingestionSources } from "@workspace/ingestion-contract/import-batch";
 import { sql } from "drizzle-orm";
 import {
   check,
@@ -10,8 +11,6 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core";
-
-import { ingestionSources } from "#src/modules/ingestion/domain/ingested-record";
 
 // Timestamps cross this boundary as ISO strings: the domain keeps Temporal instants, never Date.
 // The landing zone dbt reads: records exactly as received, append-only (ADR 0003).

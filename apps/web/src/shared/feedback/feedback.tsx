@@ -11,8 +11,8 @@ import {
 import {
   GraphQLRequestError,
   type RequestFailureKind,
-} from "../graphql-client";
-import { useI18n } from "../i18n/i18n";
+} from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
 
 const failureIcons = {
   unreachable: IconPlugConnectedX,

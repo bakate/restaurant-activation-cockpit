@@ -4,6 +4,8 @@ import { Pool } from "pg";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 
 import { followUpsTable } from "#src/modules/activation/infrastructure/persistence/follow-ups.table";
+import { syncCockpit } from "#src/modules/reverse-etl/infrastructure/persistence/sync-cockpit";
+import { createTestClock } from "#src/shared/application/testing/test-clock";
 import {
   activationScoreReasonCatalogTable,
   activationScoreReasonsTable,
@@ -15,16 +17,12 @@ import {
   similarRestaurantsTable,
   syncsTable,
   thresholdValidationsTable,
-} from "#src/modules/reverse-etl/infrastructure/persistence/cockpit.tables";
-import {
-  readLastSync,
-  syncCockpit,
-} from "#src/modules/reverse-etl/infrastructure/persistence/sync-cockpit";
-import { createTestClock } from "#src/shared/application/testing/test-clock";
+} from "#src/shared/infrastructure/database/cockpit.tables";
+import { readLastSync } from "#src/shared/infrastructure/database/last-sync";
 import * as schema from "#src/shared/infrastructure/database/schema";
+import { testDatabaseUrl } from "./test-database-url";
 
-// DATABASE_URL is the test database here (vitest.e2e.config.ts).
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const pool = new Pool({ connectionString: testDatabaseUrl });
 const database = drizzle(pool, { schema });
 
 const firstNight = Temporal.Instant.from("2026-12-14T20:30:00Z");

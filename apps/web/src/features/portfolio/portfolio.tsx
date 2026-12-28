@@ -23,13 +23,12 @@ import {
 } from "@workspace/ui/icons";
 import type { Intent } from "@workspace/ui/theme";
 import { useState } from "react";
-
-import { graphql } from "../../generated/graphql";
-import { EmptyMessage, LoadFailure } from "../../shared/feedback/feedback";
-import { executeGraphQL } from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import { ActivationStateBadge } from "../activation/activation-state-badge";
-import type { Persona } from "../personas/persona";
+import { graphql } from "#src/generated/graphql/index";
+import { ActivationStateBadge } from "#src/shared/activation/activation-state-badge.tsx";
+import { EmptyMessage, LoadFailure } from "#src/shared/feedback/feedback.tsx";
+import { executeGraphQL } from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 import {
   countByGroup,
   filterPortfolio,
@@ -69,7 +68,7 @@ const groupFilters = [
 ] as const satisfies ReadonlyArray<PortfolioGroupFilter>;
 
 const isGroupFilter = (value: string): value is PortfolioGroupFilter =>
-  (groupFilters as ReadonlyArray<string>).includes(value);
+  groupFilters.some((filter) => filter === value);
 
 // The same intents as the activation badges, so the bar and the table read alike.
 const groupIntents = {
@@ -284,11 +283,11 @@ export const Portfolio = ({ persona }: { readonly persona: Persona }) => {
 
   const restaurants = portfolio.data.portfolio;
   const counts = countByGroup(restaurants);
-  const shownRestaurants = sortPortfolio(
-    filterPortfolio(restaurants, { group, search }),
+  const shownRestaurants = sortPortfolio({
+    restaurants: filterPortfolio(restaurants, { group, search }),
     sort,
-    format.compareText,
-  );
+    compareText: format.compareText,
+  });
   const shownPage = pageOfPortfolio(shownRestaurants, page);
 
   return (

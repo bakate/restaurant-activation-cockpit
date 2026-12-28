@@ -1,0 +1,12 @@
+language js
+
+or {
+  `new Date()`,
+  `new Date`,
+  `Date.now()`,
+  `Math.random()`,
+  `crypto.randomUUID()`,
+  `randomUUID()`
+} as $expression where {
+  register_diagnostic(span=$expression, message="Take the time from the `Clock` port and ids from the `IdGenerator` port, so scenarios control them (template ADR 0011).")
+}

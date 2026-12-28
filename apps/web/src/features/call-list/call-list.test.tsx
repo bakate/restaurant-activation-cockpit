@@ -7,14 +7,13 @@ import {
   within,
 } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
+import type { Persona } from "#src/shared/persona";
 import {
   answerRequestsWith,
   graphQLAnswer,
   networkDown,
   renderView,
-} from "../../test/render-view";
-import type { Persona } from "../personas/persona";
+} from "#src/test/render-view.tsx";
 import { CallList } from "./call-list";
 
 const yanis: Persona = {

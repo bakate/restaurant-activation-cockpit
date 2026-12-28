@@ -6,6 +6,7 @@ loadEnvFile();
 // Runs as its own process before the API starts (Dockerfile): a failed migration never leaves
 // the API half-started, and the previous deploy keeps serving.
 const run = async (): Promise<void> => {
+  // biome-ignore lint/style/noProcessEnv: a release script that runs without Nest, so without AppConfig.
   const connectionString = process.env.DATABASE_URL;
 
   if (connectionString === undefined || connectionString === "") {

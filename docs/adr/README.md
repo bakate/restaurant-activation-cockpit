@@ -11,3 +11,4 @@ One short record per decision that is hard to reverse, surprising without contex
 | 0005 | [The demo persona reaches the API in a header, unsigned](0005-demo-persona-in-a-header.md)                                                                |
 | 0006 | [The cockpit writes its own words, from typed catalogs; the API sends facts](0006-the-cockpit-writes-its-own-words.md)                                    |
 | 0007 | [Telemetry sends an allowlist of attributes; the nightly batch reports its jobs as GitHub timed them](0007-telemetry-sends-an-allowlist-of-attributes.md) |
+| 0008 | [The template's architecture rules apply here, checked by Biome](0008-the-template-architecture-rules-apply-here.md)                                      |

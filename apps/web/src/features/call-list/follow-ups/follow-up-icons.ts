@@ -9,7 +9,7 @@ import {
 import type {
   FollowUpOutcome,
   FollowUpType,
-} from "../../generated/graphql/graphql";
+} from "#src/generated/graphql/graphql";
 
 // The same icon for a follow-up type in the form that records it and in the history that shows it.
 export const followUpTypeIcons = {

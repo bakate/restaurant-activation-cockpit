@@ -1,0 +1,5 @@
+language js
+
+JsThrowStatement() as $statement where {
+  register_diagnostic(span=$statement, message="Return a `Result` failure for an expected error. For a programmer error, suppress this rule with the reason (template ADR 0003).")
+}

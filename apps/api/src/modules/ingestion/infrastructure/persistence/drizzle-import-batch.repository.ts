@@ -1,11 +1,10 @@
+import type { IngestionSource } from "@workspace/ingestion-contract/import-batch";
 import { and, eq, inArray } from "drizzle-orm";
-
 import type {
   ImportBatchRepository,
   RecordToStore,
   StoreImportBatchResult,
 } from "#src/modules/ingestion/application/ports/import-batch-repository.port";
-import type { IngestionSource } from "#src/modules/ingestion/domain/ingested-record";
 import type { Database } from "#src/shared/infrastructure/database/database.module";
 import { importBatchesTable, importRecordsTable } from "./import-batch.table";
 

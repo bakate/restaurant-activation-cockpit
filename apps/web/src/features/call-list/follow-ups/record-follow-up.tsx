@@ -18,19 +18,18 @@ import {
 } from "@workspace/ui/icons";
 import { notifications } from "@workspace/ui/notifications";
 import { type FormEvent, useState } from "react";
-
-import { graphql } from "../../generated/graphql";
 import type {
   FollowUpOutcome,
   FollowUpType,
-} from "../../generated/graphql/graphql";
+} from "#src/generated/graphql/graphql";
+import { graphql } from "#src/generated/graphql/index";
 import {
   executeGraphQL,
   GraphQLRequestError,
   type RequestFailureKind,
-} from "../../shared/graphql-client";
-import { useI18n } from "../../shared/i18n/i18n";
-import type { Persona } from "../personas/persona";
+} from "#src/shared/graphql-client";
+import { useI18n } from "#src/shared/i18n/i18n.tsx";
+import type { Persona } from "#src/shared/persona";
 import { followUpOutcomeIcons, followUpTypeIcons } from "./follow-up-icons";
 
 const recordFollowUpDocument = graphql(`
@@ -57,7 +56,7 @@ const followUpOutcomes = [
 const isOneOf = <TValue extends string>(
   values: ReadonlyArray<TValue>,
   value: string,
-): value is TValue => (values as ReadonlyArray<string>).includes(value);
+): value is TValue => values.some((candidate) => candidate === value);
 
 type FollowUpDraft = {
   readonly type: FollowUpType;

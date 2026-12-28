@@ -13,4 +13,4 @@ export const intlLocales = {
 } as const satisfies Record<Locale, string>;
 
 export const isLocale = (value: string): value is Locale =>
-  (locales as ReadonlyArray<string>).includes(value);
+  locales.some((locale) => locale === value);

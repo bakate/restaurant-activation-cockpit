@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-
+import type { Persona } from "#src/shared/persona";
 import {
   answerRequestsWith,
   graphQLAnswer,
   renderView,
-} from "../../test/render-view";
-import type { Persona } from "../personas/persona";
+} from "#src/test/render-view.tsx";
 import { Portfolio } from "./portfolio";
 import type { PortfolioRestaurant } from "./portfolio-filter";
 import { portfolioPageSize } from "./portfolio-order";

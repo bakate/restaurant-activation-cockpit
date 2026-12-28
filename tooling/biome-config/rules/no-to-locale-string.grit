@@ -1,0 +1,6 @@
+language js
+
+JsCallExpression(callee=$callee) as $call where {
+  $callee <: r"[\s\S]*\.toLocale(?:Date|Time)?String",
+  register_diagnostic(span=$call, message="Format a displayed value with a shared `Intl` formatter, from `useI18n().format` (`apps/web/src/shared/format.ts`).")
+}

@@ -5,11 +5,11 @@ import { GetCallListUseCase } from "#src/modules/activation/application/use-case
 import { GetDataFreshnessUseCase } from "#src/modules/activation/application/use-cases/get-data-freshness.use-case";
 import { GetPortfolioUseCase } from "#src/modules/activation/application/use-cases/get-portfolio.use-case";
 import type { Restaurant } from "#src/modules/activation/domain/restaurant";
-import type { Persona } from "#src/modules/personas/domain/persona";
+import type { Persona } from "#src/shared/domain/persona";
 import {
   AllowedRoles,
   CurrentPersona,
-} from "#src/modules/personas/presentation/graphql/persona-access";
+} from "#src/shared/presentation/graphql/persona-access";
 import {
   CallListEntryType,
   DataFreshnessType,

@@ -10,10 +10,7 @@ import { Reflector } from "@nestjs/core";
 import { type GqlContextType, GqlExecutionContext } from "@nestjs/graphql";
 import { GraphQLError } from "graphql";
 
-import type {
-  Persona,
-  PersonaRole,
-} from "#src/modules/personas/domain/persona";
+import type { Persona, PersonaRole } from "#src/shared/domain/persona";
 import type { GraphQLRequestContext } from "#src/shared/presentation/graphql/graphql-context";
 
 const ALLOWED_ROLES = Symbol("ALLOWED_ROLES");
