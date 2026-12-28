@@ -22,9 +22,7 @@ export type IncomingRecord =
   | { readonly status: "invalid" };
 
 export type RejectionReason =
-  | "INVALID_RECORD"
-  | "LATE_BOOKING_STATUS"
-  | "IDEMPOTENCY_KEY_CONFLICT";
+  "INVALID_RECORD" | "LATE_BOOKING_STATUS" | "IDEMPOTENCY_KEY_CONFLICT";
 
 export type RecordVerdict =
   | { readonly outcome: "stored" }
@@ -69,8 +67,7 @@ const verdictOfRepeat = (first: RecordVerdict): RecordVerdict =>
 
 // A record is either rejected on its own, before storage, or sent to storage.
 type ScreenedRecord =
-  | { readonly toStore: RecordToStore }
-  | { readonly rejection: RejectionReason };
+  { readonly toStore: RecordToStore } | { readonly rejection: RejectionReason };
 
 const screen = ({
   record,

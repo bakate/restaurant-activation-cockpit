@@ -9,9 +9,11 @@ import { vi } from "vitest";
 import { I18nProvider } from "../shared/i18n/i18n";
 
 // A view as the visitor gets it: the cockpit's providers, French by default, no retry behind
-// their back, and no toast left by the previous test (Mantine keeps them in a global store).
+// their back, and no toast or stored locale left by the previous test (Mantine keeps its toasts
+// in a global store).
 export const renderView = (view: ReactNode) => {
   notifications.clean();
+  localStorage.clear();
   return render(
     <QueryClientProvider
       client={

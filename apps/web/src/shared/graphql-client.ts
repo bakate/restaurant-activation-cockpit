@@ -10,10 +10,7 @@ const graphqlEndpoint = "/api/graphql";
 
 // What went wrong, as the cockpit explains it: the views word each kind, never the raw message.
 export type RequestFailureKind =
-  | "unreachable"
-  | "unauthenticated"
-  | "forbidden"
-  | "unexpected";
+  "unreachable" | "unauthenticated" | "forbidden" | "unexpected";
 
 // An error with a code is for authentication, limits and bugs only (ADR 0002).
 const failureKindByCode: Readonly<Record<string, RequestFailureKind>> = {
